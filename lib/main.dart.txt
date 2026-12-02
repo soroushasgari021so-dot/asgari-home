@@ -4475,7 +4475,7 @@ class _PropertyRequestPageState extends State<PropertyRequestPage> {
         if (selectedLocation != null)
           Row(children: [
             Expanded(child: Text(
-              'موقعیت انتخاب‌شده: ' + selectedLocation!.latitude.toStringAsFixed(5) + ', ' + selectedLocation!.longitude.toStringAsFixed(5),
+              'موقعیت انتخاب‌شده: ${selectedLocation!.latitude.toStringAsFixed(5)}, ${selectedLocation!.longitude.toStringAsFixed(5)},
               style: const TextStyle(fontSize: 11, color: Colors.grey),
             )),
             TextButton(onPressed: sending ? null : () => setState(() => selectedLocation = null), child: const Text('حذف')),
@@ -4590,7 +4590,7 @@ class _PropertyRequestsAdminPageState extends State<PropertyRequestsAdminPage> {
         if ((x['details'] ?? '').toString().trim().isNotEmpty) Text('توضیحات: ${x['details']}'),
         if (x['latitude'] != null && x['longitude'] != null)
           Align(alignment: Alignment.centerRight, child: TextButton.icon(
-            onPressed: () => launchUrl(Uri.parse('https://www.google.com/maps/search/?api=1&query=' + x['latitude'].toString() + ',' + x['longitude'].toString()), mode: LaunchMode.externalApplication),
+            onPressed: () => launchUrl(Uri.parse('https://www.google.com/maps/search/?api=1&query=${x['latitude']},${x['longitude']}'), mode: LaunchMode.externalApplication),
             icon: const Icon(Icons.map_outlined),
             label: const Text('مشاهده موقعیت ثبت‌شده روی نقشه'),
           )),
