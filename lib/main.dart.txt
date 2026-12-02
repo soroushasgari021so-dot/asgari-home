@@ -724,8 +724,7 @@ class ListingDetailsPage extends StatelessWidget {
                   detailRow(Icons.bed, 'تعداد اتاق خواب', bedrooms),
                   detailRow(Icons.layers, 'طبقه', floor),
                   detailRow(Icons.location_city, 'محله', neighborhood),
-                  detailRow(Icons.location_on, 'آدرس', address),
-                  if (item['latitude'] != null && item['longitude'] != null) ...[
+                  if (item['public_latitude'] != null && item['public_longitude'] != null) ...[
                     const SizedBox(height: 8),
                     SizedBox(width: double.infinity, child: OutlinedButton.icon(
                       icon: const Icon(Icons.map_outlined),
@@ -1543,7 +1542,7 @@ class _PropertyMapPageState extends State<PropertyMapPage> {
   Future<List<Map<String, dynamic>>> loadMappedListings() async {
     final rows = await Supabase.instance.client
         .from('public_listings')
-        .select('id, title, category, property_type, neighborhood, display_price, sale_price, deposit_amount, monthly_rent, image_urls, latitude, longitude, is_published')
+        .select('id, title, category, property_type, neighborhood, display_price, sale_price, deposit_amount, monthly_rent, image_urls, public_latitude, public_longitude, is_published')
         .eq('is_published', true)
         .not('latitude', 'is', null)
         .not('longitude', 'is', null);
@@ -1551,8 +1550,8 @@ class _PropertyMapPageState extends State<PropertyMapPage> {
   }
 
   Future<void> openDirections(Map<String, dynamic> listing) async {
-    final lat = double.tryParse(listing['latitude'].toString());
-    final lng = double.tryParse(listing['longitude'].toString());
+    final lat = double.tryParse(listing['public_latitude'].toString());
+    final lng = double.tryParse(listing['public_longitude'].toString());
     if (lat == null || lng == null) {
       return;
     }
@@ -1567,8 +1566,8 @@ class _PropertyMapPageState extends State<PropertyMapPage> {
   }
 
   Future<void> _copyCoordinates(Map<String, dynamic> listing) async {
-    final lat = listing['latitude'].toString();
-    final lng = listing['longitude'].toString();
+    final lat = listing['public_latitude'].toString();
+    final lng = listing['public_longitude'].toString();
     await Clipboard.setData(ClipboardData(text: '$lat, $lng'));
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -1614,8 +1613,8 @@ class _PropertyMapPageState extends State<PropertyMapPage> {
   @override
   Widget build(BuildContext context) {
     final focus = widget.focusListing;
-    final center = focus != null && focus['latitude'] != null && focus['longitude'] != null
-        ? LatLng(double.parse(focus['latitude'].toString()), double.parse(focus['longitude'].toString()))
+    final center = focus != null && focus['public_latitude'] != null && focus['public_longitude'] != null
+        ? LatLng(double.parse(focus['public_latitude'].toString()), double.parse(focus['public_longitude'].toString()))
         : nahavandMapCenter;
 
     return Directionality(
@@ -1657,8 +1656,8 @@ class _PropertyMapPageState extends State<PropertyMapPage> {
                 : allItems.where((item) => item['id'].toString() == focus['id'].toString()).toList();
 
             final markers = items.map((item) {
-              final lat = double.tryParse(item['latitude'].toString());
-              final lng = double.tryParse(item['longitude'].toString());
+              final lat = double.tryParse(item['public_latitude'].toString());
+              final lng = double.tryParse(item['public_longitude'].toString());
               if (lat == null || lng == null) {
                 return null;
               }
@@ -2245,19 +2244,36 @@ class _PropertyEditorDialogState extends State<PropertyEditorDialog> {
         'display_price': displayPriceController.text.trim(),
         'description': descriptionController.text.trim(),
         'owner_id': ownerId,
-        'latitude': latitude,
-        'longitude': longitude,
         'is_published': published,
         'image_urls': allImages,
       };
 
+      String listingId;
       if (widget.item == null) {
-        await client.from('public_listings').insert(data);
+        final created = await client.from('public_listings').insert(data).select('id').single();
+        listingId = created['id'].toString();
       } else {
-        await client
-            .from('public_listings')
-            .update(data)
-            .eq('id', widget.item!['id'].toString());
+        listingId = widget.item!['id'].toString();
+        await client.from('public_listings').update(data).eq('id', listingId);
+      }
+
+      if (latitude != null && longitude != null) {
+        await client.from('admin_property_locations').upsert({
+          'listing_id': listingId,
+          'latitude': latitude,
+          'longitude': longitude,
+          'updated_at': DateTime.now().toUtc().toIso8601String(),
+        }, onConflict: 'listing_id');
+        await client.from('public_listings').update({
+          'public_latitude': (latitude * 100).round() / 100,
+          'public_longitude': (longitude * 100).round() / 100,
+        }).eq('id', listingId);
+      } else {
+        await client.from('admin_property_locations').delete().eq('listing_id', listingId);
+        await client.from('public_listings').update({
+          'public_latitude': null,
+          'public_longitude': null,
+        }).eq('id', listingId);
       }
 
       if (!mounted) return;
