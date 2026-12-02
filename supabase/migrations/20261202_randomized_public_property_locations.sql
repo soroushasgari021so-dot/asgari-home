@@ -1,3 +1,29 @@
+-- Preserve randomized sub-degree coordinates when they are written by the
+-- trusted admin_property_locations trigger. Direct/legacy writes still get
+-- reduced to 2 decimal places before becoming customer-visible.
+create or replace function private.sanitize_public_listing_location()
+returns trigger
+language plpgsql
+set search_path = ''
+as $sanitize$
+begin
+  if pg_catalog.pg_trigger_depth() <= 1 then
+    if new.public_latitude is not null and new.public_longitude is not null then
+      new.public_latitude := pg_catalog.round(new.public_latitude::numeric, 2)::double precision;
+      new.public_longitude := pg_catalog.round(new.public_longitude::numeric, 2)::double precision;
+    elsif new.latitude is not null and new.longitude is not null then
+      new.public_latitude := pg_catalog.round(new.latitude::numeric, 2)::double precision;
+      new.public_longitude := pg_catalog.round(new.longitude::numeric, 2)::double precision;
+    end if;
+  end if;
+
+  new.latitude := new.public_latitude;
+  new.longitude := new.public_longitude;
+  new.full_address := null;
+  return new;
+end;
+$sanitize$;
+
 -- ASGARI HOME: publish a stable randomized point inside a 250m-diameter circle.
 -- Exact coordinates remain in admin_property_locations. Apply to production only after review/approval.
 
