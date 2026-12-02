@@ -1058,10 +1058,23 @@ void initState() {
   }
 
   Future<void> openEditor([Map<String, dynamic>? item]) async {
+    Map<String, dynamic>? editorItem = item == null ? null : Map<String, dynamic>.from(item);
+    if (editorItem != null) {
+      final exact = await Supabase.instance.client
+          .from('admin_property_locations')
+          .select('latitude, longitude, full_address')
+          .eq('listing_id', editorItem['id'].toString())
+          .maybeSingle();
+      if (exact != null) {
+        editorItem['latitude'] = exact['latitude'];
+        editorItem['longitude'] = exact['longitude'];
+        editorItem['full_address'] = exact['full_address'];
+      }
+    }
     final result = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => PropertyEditorDialog(item: item),
+      builder: (_) => PropertyEditorDialog(item: editorItem),
     );
 
     if (result == true && mounted) {
@@ -2280,24 +2293,22 @@ class _PropertyEditorDialogState extends State<PropertyEditorDialog> {
         await client.from('public_listings').update(data).eq('id', listingId);
       }
 
-      if (latitude != null && longitude != null) {
+      final exactAddress = addressController.text.trim();
+      if ((latitude != null && longitude != null) || exactAddress.isNotEmpty) {
         await client.from('admin_property_locations').upsert({
           'listing_id': listingId,
           'latitude': latitude,
           'longitude': longitude,
+          'full_address': exactAddress.isEmpty ? null : exactAddress,
           'updated_at': DateTime.now().toUtc().toIso8601String(),
         }, onConflict: 'listing_id');
-        await client.from('public_listings').update({
-          'public_latitude': (latitude * 100).round() / 100,
-          'public_longitude': (longitude * 100).round() / 100,
-        }).eq('id', listingId);
       } else {
         await client.from('admin_property_locations').delete().eq('listing_id', listingId);
-        await client.from('public_listings').update({
-          'public_latitude': null,
-          'public_longitude': null,
-        }).eq('id', listingId);
       }
+      await client.from('public_listings').update({
+        'public_latitude': latitude == null ? null : (latitude * 100).round() / 100,
+        'public_longitude': longitude == null ? null : (longitude * 100).round() / 100,
+      }).eq('id', listingId);
 
       if (!mounted) return;
       Navigator.pop(context, true);
