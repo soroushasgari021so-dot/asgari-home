@@ -87,7 +87,7 @@ create or replace function private.sanitize_public_listing_location()
 returns trigger
 language plpgsql
 set search_path = ''
-as $
+as $sanitize$
 begin
   if new.public_latitude is not null and new.public_longitude is not null then
     new.public_latitude := pg_catalog.round(new.public_latitude::numeric, 2)::double precision;
@@ -102,7 +102,7 @@ begin
   new.full_address := null;
   return new;
 end;
-$;
+$sanitize$;
 
 drop trigger if exists public_listings_sanitize_location on public.public_listings;
 create trigger public_listings_sanitize_location
