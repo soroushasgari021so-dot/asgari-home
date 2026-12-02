@@ -1,6 +1,36 @@
 -- ASGARI HOME: private exact property locations and public approximate locations.
 -- Review and apply only after backing up the production database.
 
+create schema if not exists private;
+
+create or replace function private.is_admin()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $
+  select exists (
+    select 1
+    from public.admin_users
+    where user_id = (select auth.uid())
+  );
+$;
+
+revoke all on function private.is_admin() from public, anon;
+grant usage on schema private to authenticated;
+grant execute on function private.is_admin() to authenticated;
+
+create table if not exists public.owners (
+  id uuid primary key default gen_random_uuid(),
+  full_name text not null,
+  phone text not null,
+  notes text,
+  created_at timestamptz not null default now()
+);
+
+alter table public.owners enable row level security;
+
 alter table public.public_listings
   add column if not exists owner_id uuid references public.owners(id) on delete set null,
   add column if not exists latitude double precision,
@@ -36,9 +66,9 @@ select id::text, latitude, longitude, full_address
 from public.public_listings
 where (latitude is not null and longitude is not null) or nullif(btrim(full_address), '') is not null
 on conflict (listing_id) do update
-set latitude = excluded.latitude,
-    longitude = excluded.longitude,
-    full_address = excluded.full_address,
+set latitude = coalesce(excluded.latitude, public.admin_property_locations.latitude),
+    longitude = coalesce(excluded.longitude, public.admin_property_locations.longitude),
+    full_address = coalesce(nullif(btrim(excluded.full_address), ''), public.admin_property_locations.full_address),
     updated_at = now();
 
 -- Publish only a coarse location (two decimal places, roughly kilometre-scale).
