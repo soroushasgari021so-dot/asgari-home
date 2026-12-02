@@ -2271,7 +2271,6 @@ class _PropertyEditorDialogState extends State<PropertyEditorDialog> {
         'document_status': documentStatus,
         'area': parseNumber(areaController.text),
         'neighborhood': neighborhoodController.text.trim(),
-        'full_address': addressController.text.trim(),
         'bedrooms': parseInteger(bedroomsController.text),
         'floor_number': parseInteger(floorController.text),
         'sale_price': parseNumber(salePriceController.text),
