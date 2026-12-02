@@ -3,6 +3,8 @@
 
 alter table public.public_listings
   add column if not exists owner_id uuid references public.owners(id) on delete set null,
+  add column if not exists latitude double precision,
+  add column if not exists longitude double precision,
   add column if not exists public_latitude double precision,
   add column if not exists public_longitude double precision;
 
