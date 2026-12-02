@@ -1607,7 +1607,7 @@ class _PropertyMapPageState extends State<PropertyMapPage> {
     await Clipboard.setData(ClipboardData(text: '$lat, $lng'));
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('مختصات ملک کپی شد')),
+      const SnackBar(content: Text('مختصات موقعیت تقریبی کپی شد')),
     );
   }
 
@@ -2304,11 +2304,6 @@ class _PropertyEditorDialogState extends State<PropertyEditorDialog> {
       } else {
         await client.from('admin_property_locations').delete().eq('listing_id', listingId);
       }
-      await client.from('public_listings').update({
-        'public_latitude': latitude == null ? null : (latitude * 100).round() / 100,
-        'public_longitude': longitude == null ? null : (longitude * 100).round() / 100,
-      }).eq('id', listingId);
-
       if (!mounted) return;
       Navigator.pop(context, true);
     } catch (e) {
