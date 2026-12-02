@@ -1509,6 +1509,7 @@ class _MapLocationPickerDialogState extends State<MapLocationPickerDialog> {
             children: [
               TileLayer(
                 urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                keepBuffer: 3,
                 // Identify the app correctly to comply with OSM tile usage policy.
                 userAgentPackageName: 'com.example.asgari_home',
               ),
@@ -1559,10 +1560,16 @@ class _PropertyMapPageState extends State<PropertyMapPage> {
   Future<List<Map<String, dynamic>>> loadMappedListings() async {
     final client = Supabase.instance.client;
     if (widget.isAdmin) {
-      final rows = await client.from('public_listings')
-          .select('id, title, category, property_type, neighborhood, display_price, sale_price, deposit_amount, monthly_rent, image_urls, is_published');
-      final exactRows = await client.from('admin_property_locations')
-          .select('listing_id, latitude, longitude');
+      // These independent reads can run together; sequential reads added
+      // one full network round-trip to every admin map opening.
+      final results = await Future.wait([
+        client.from('public_listings')
+            .select('id, title, category, property_type, neighborhood, display_price, sale_price, deposit_amount, monthly_rent, image_urls, is_published'),
+        client.from('admin_property_locations')
+            .select('listing_id, latitude, longitude'),
+      ]);
+      final rows = results[0];
+      final exactRows = results[1];
       final exactById = <String, Map<String, dynamic>>{
         for (final row in exactRows) row['listing_id'].toString(): Map<String, dynamic>.from(row),
       };
@@ -1727,6 +1734,7 @@ class _PropertyMapPageState extends State<PropertyMapPage> {
                 children: [
                   TileLayer(
                     urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                    keepBuffer: 3,
                     // Identify the app correctly to comply with OSM tile usage policy.
                     userAgentPackageName: 'com.example.asgari_home',
                   ),
@@ -2174,37 +2182,40 @@ class _PropertyEditorDialogState extends State<PropertyEditorDialog> {
 
   Future<List<String>> uploadNewImages() async {
     final client = Supabase.instance.client;
-    final uploadedUrls = <String>[];
-
-    for (final image in newImages) {
-      final extension = image.name.contains('.')
-          ? image.name.split('.').last.toLowerCase()
-          : 'jpg';
-
-      final fileName =
-          '${DateTime.now().microsecondsSinceEpoch}_${uploadedUrls.length}.$extension';
-
-      final user = client.auth.currentUser;
-      if (user == null) {
-        throw Exception('نشست مدیر منقضی شده است. دوباره وارد شوید.');
-      }
-
-      final path = '${user.id}/$fileName';
-
-      await client.storage.from('property-images').uploadBinary(
-            path,
-            await image.readAsBytes(),
-            fileOptions: FileOptions(
-              contentType: contentTypeFor(extension),
-              upsert: false,
-            ),
-          );
-
-      uploadedUrls.add(
-        client.storage.from('property-images').getPublicUrl(path),
-      );
+    final user = client.auth.currentUser;
+    if (user == null) {
+      throw Exception('نشست مدیر منقضی شده است. دوباره وارد شوید.');
     }
 
+    // Upload a small bounded batch concurrently: avoids serial network waits
+    // without overwhelming mobile connections or the Storage service.
+    final uploadedUrls = List<String>.filled(newImages.length, '');
+    var nextIndex = 0;
+    Future<void> uploadWorker() async {
+      while (true) {
+        if (nextIndex >= newImages.length) return;
+        final index = nextIndex++;
+        final image = newImages[index];
+        final extension = image.name.contains('.')
+            ? image.name.split('.').last.toLowerCase()
+            : 'jpg';
+        final fileName = '${DateTime.now().microsecondsSinceEpoch}_${index}.$extension';
+        final path = '${user.id}/$fileName';
+        final bytes = await image.readAsBytes();
+        await client.storage.from('property-images').uploadBinary(
+          path,
+          bytes,
+          fileOptions: FileOptions(
+            contentType: contentTypeFor(extension),
+            upsert: false,
+          ),
+        );
+        uploadedUrls[index] = client.storage.from('property-images').getPublicUrl(path);
+      }
+    }
+
+    final workerCount = newImages.length < 3 ? newImages.length : 3;
+    await Future.wait(List.generate(workerCount, (_) => uploadWorker()));
     return uploadedUrls;
   }
 
