@@ -1,32 +1,70 @@
--- ASGARI HOME: private owner contacts and public property coordinates
--- Apply only after reviewing this migration in the pull request.
--- Existing owner records remain private; public users only receive the owner UUID
--- on listing rows (not the owners table or its contact fields).
+-- ASGARI HOME: private exact property locations and public approximate locations.
+-- Review and apply only after backing up the production database.
 
 alter table public.public_listings
   add column if not exists owner_id uuid references public.owners(id) on delete set null,
-  add column if not exists latitude double precision,
-  add column if not exists longitude double precision;
+  add column if not exists public_latitude double precision,
+  add column if not exists public_longitude double precision;
+
+-- Exact coordinates are moved to a separately protected table.
+create table if not exists public.admin_property_locations (
+  listing_id text primary key,
+  latitude double precision not null check (latitude between -90 and 90),
+  longitude double precision not null check (longitude between -180 and 180),
+  updated_at timestamptz not null default now()
+);
+
+alter table public.admin_property_locations enable row level security;
+revoke all on table public.admin_property_locations from anon, authenticated;
+grant select, insert, update, delete on table public.admin_property_locations to authenticated;
+
+drop policy if exists "Admins can manage exact property locations" on public.admin_property_locations;
+create policy "Admins can manage exact property locations"
+  on public.admin_property_locations
+  for all to authenticated
+  using ((select private.is_admin()))
+  with check ((select private.is_admin()));
+
+-- Preserve existing exact coordinates before removing them from the public table.
+insert into public.admin_property_locations (listing_id, latitude, longitude)
+select id::text, latitude, longitude
+from public.public_listings
+where latitude is not null and longitude is not null
+on conflict (listing_id) do update
+set latitude = excluded.latitude,
+    longitude = excluded.longitude,
+    updated_at = now();
+
+-- Publish only a coarse location (two decimal places, roughly kilometre-scale).
+update public.public_listings
+set public_latitude = round(latitude::numeric, 2)::double precision,
+    public_longitude = round(longitude::numeric, 2)::double precision
+where latitude is not null and longitude is not null;
 
 alter table public.public_listings
   drop constraint if exists public_listings_latitude_range_check,
   drop constraint if exists public_listings_longitude_range_check,
   drop constraint if exists public_listings_location_pair_check,
-  add constraint public_listings_latitude_range_check
-    check (latitude is null or latitude between -90 and 90),
-  add constraint public_listings_longitude_range_check
-    check (longitude is null or longitude between -180 and 180),
-  add constraint public_listings_location_pair_check
-    check ((latitude is null) = (longitude is null));
+  drop column if exists latitude,
+  drop column if exists longitude,
+  drop constraint if exists public_listings_public_latitude_range_check,
+  drop constraint if exists public_listings_public_longitude_range_check,
+  drop constraint if exists public_listings_public_location_pair_check,
+  add constraint public_listings_public_latitude_range_check
+    check (public_latitude is null or public_latitude between -90 and 90),
+  add constraint public_listings_public_longitude_range_check
+    check (public_longitude is null or public_longitude between -180 and 180),
+  add constraint public_listings_public_location_pair_check
+    check ((public_latitude is null) = (public_longitude is null));
+
+create index if not exists public_listings_public_location_idx
+  on public.public_listings(public_latitude, public_longitude)
+  where is_published = true and public_latitude is not null and public_longitude is not null;
 
 create index if not exists public_listings_owner_id_idx
   on public.public_listings(owner_id);
 
-create index if not exists public_listings_published_location_idx
-  on public.public_listings(is_published)
-  where is_published = true and latitude is not null and longitude is not null;
-
--- Owner contact details are visible only to authenticated administrators.
+-- Owner contact details remain administrator-only.
 alter table public.owners enable row level security;
 revoke all on table public.owners from anon;
 grant select, insert, update, delete on table public.owners to authenticated;
@@ -34,7 +72,6 @@ grant select, insert, update, delete on table public.owners to authenticated;
 drop policy if exists "Public can view owners" on public.owners;
 drop policy if exists "Anyone can read owners" on public.owners;
 
--- Preserve the existing administrator-only policy if it is already present.
 do $$
 begin
   if not exists (
@@ -48,9 +85,9 @@ begin
 end
 $$;
 
-comment on column public.public_listings.owner_id is
-  'Private owner relation. Owner contact fields are stored in public.owners under administrator-only RLS.';
-comment on column public.public_listings.latitude is
-  'Public map latitude for the property location; must be paired with longitude.';
-comment on column public.public_listings.longitude is
-  'Public map longitude for the property location; must be paired with latitude.';
+comment on table public.admin_property_locations is
+  'Exact property coordinates. RLS permits access only to authenticated ASGARI HOME administrators.';
+comment on column public.public_listings.public_latitude is
+  'Approximate public map latitude; never store exact coordinates here.';
+comment on column public.public_listings.public_longitude is
+  'Approximate public map longitude; never store exact coordinates here.';
