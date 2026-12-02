@@ -1544,12 +1544,31 @@ class _PropertyMapPageState extends State<PropertyMapPage> {
   }
 
   Future<List<Map<String, dynamic>>> loadMappedListings() async {
-    final rows = await Supabase.instance.client
-        .from('public_listings')
+    final client = Supabase.instance.client;
+    if (widget.isAdmin) {
+      final rows = await client.from('public_listings')
+          .select('id, title, category, property_type, neighborhood, display_price, sale_price, deposit_amount, monthly_rent, image_urls, is_published');
+      final exactRows = await client.from('admin_property_locations')
+          .select('listing_id, latitude, longitude');
+      final exactById = <String, Map<String, dynamic>>{
+        for (final row in exactRows) row['listing_id'].toString(): Map<String, dynamic>.from(row),
+      };
+      return List<Map<String, dynamic>>.from(rows)
+          .where((row) => exactById.containsKey(row['id'].toString()))
+          .map((row) {
+        final exact = exactById[row['id'].toString()]!;
+        return {
+          ...Map<String, dynamic>.from(row),
+          'public_latitude': exact['latitude'],
+          'public_longitude': exact['longitude'],
+        };
+      }).toList();
+    }
+    final rows = await client.from('public_listings')
         .select('id, title, category, property_type, neighborhood, display_price, sale_price, deposit_amount, monthly_rent, image_urls, public_latitude, public_longitude, is_published')
         .eq('is_published', true)
-        .not('latitude', 'is', null)
-        .not('longitude', 'is', null);
+        .not('public_latitude', 'is', null)
+        .not('public_longitude', 'is', null);
     return List<Map<String, dynamic>>.from(rows);
   }
 
