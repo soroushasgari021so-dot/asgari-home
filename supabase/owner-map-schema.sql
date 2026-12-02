@@ -77,13 +77,40 @@ set public_latitude = round(latitude::numeric, 2)::double precision,
     public_longitude = round(longitude::numeric, 2)::double precision
 where latitude is not null and longitude is not null;
 
+-- Keep legacy columns for older app builds, but never expose exact location through them.
+update public.public_listings
+set latitude = public_latitude,
+    longitude = public_longitude,
+    full_address = null;
+
+create or replace function private.sanitize_public_listing_location()
+returns trigger
+language plpgsql
+set search_path = ''
+as $
+begin
+  if new.public_latitude is not null and new.public_longitude is not null then
+    new.public_latitude := pg_catalog.round(new.public_latitude::numeric, 2)::double precision;
+    new.public_longitude := pg_catalog.round(new.public_longitude::numeric, 2)::double precision;
+  elsif new.latitude is not null and new.longitude is not null then
+    new.public_latitude := pg_catalog.round(new.latitude::numeric, 2)::double precision;
+    new.public_longitude := pg_catalog.round(new.longitude::numeric, 2)::double precision;
+  end if;
+
+  new.latitude := new.public_latitude;
+  new.longitude := new.public_longitude;
+  new.full_address := null;
+  return new;
+end;
+$;
+
+drop trigger if exists public_listings_sanitize_location on public.public_listings;
+create trigger public_listings_sanitize_location
+before insert or update of latitude, longitude, full_address, public_latitude, public_longitude
+on public.public_listings
+for each row execute function private.sanitize_public_listing_location();
+
 alter table public.public_listings
-  drop constraint if exists public_listings_latitude_range_check,
-  drop constraint if exists public_listings_longitude_range_check,
-  drop constraint if exists public_listings_location_pair_check,
-  drop column if exists latitude,
-  drop column if exists longitude,
-  drop column if exists full_address,
   drop constraint if exists public_listings_public_latitude_range_check,
   drop constraint if exists public_listings_public_longitude_range_check,
   drop constraint if exists public_listings_public_location_pair_check,
