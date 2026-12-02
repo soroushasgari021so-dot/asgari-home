@@ -11,9 +11,10 @@ alter table public.public_listings
 -- Exact coordinates are moved to a separately protected table.
 create table if not exists public.admin_property_locations (
   listing_id text primary key,
-  latitude double precision not null check (latitude between -90 and 90),
-  longitude double precision not null check (longitude between -180 and 180),
+  latitude double precision check (latitude between -90 and 90),
+  longitude double precision check (longitude between -180 and 180),
   full_address text,
+  constraint admin_property_locations_coordinate_pair_check check ((latitude is null) = (longitude is null)),
   updated_at timestamptz not null default now()
 );
 
@@ -32,7 +33,7 @@ create policy "Admins can manage exact property locations"
 insert into public.admin_property_locations (listing_id, latitude, longitude, full_address)
 select id::text, latitude, longitude, full_address
 from public.public_listings
-where latitude is not null and longitude is not null
+where (latitude is not null and longitude is not null) or nullif(btrim(full_address), '') is not null
 on conflict (listing_id) do update
 set latitude = excluded.latitude,
     longitude = excluded.longitude,
