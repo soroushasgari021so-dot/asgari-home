@@ -4475,7 +4475,7 @@ class _PropertyRequestPageState extends State<PropertyRequestPage> {
         if (selectedLocation != null)
           Row(children: [
             Expanded(child: Text(
-              'موقعیت انتخاب‌شده: ${selectedLocation!.latitude.toStringAsFixed(5)}, ${selectedLocation!.longitude.toStringAsFixed(5)},
+              'موقعیت انتخاب‌شده: ${selectedLocation!.latitude.toStringAsFixed(5)}, ${selectedLocation!.longitude.toStringAsFixed(5)}',
               style: const TextStyle(fontSize: 11, color: Colors.grey),
             )),
             TextButton(onPressed: sending ? null : () => setState(() => selectedLocation = null), child: const Text('حذف')),
