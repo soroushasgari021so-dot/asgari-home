@@ -1,3 +1,5 @@
+// ignore_for_file: deprecated_member_use
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -589,7 +591,6 @@ class ListingDetailsPage extends StatelessWidget {
     final documentStatus = item['document_status']?.toString() ?? '';
     final area = item['area']?.toString() ?? '';
     final neighborhood = item['neighborhood']?.toString() ?? '';
-    final address = item['full_address']?.toString() ?? '';
     final bedrooms = item['bedrooms']?.toString() ?? '';
     final floor = item['floor_number']?.toString() ?? '';
     final description = item['description']?.toString() ?? '';
@@ -1065,6 +1066,7 @@ void initState() {
           .select('latitude, longitude, full_address')
           .eq('listing_id', editorItem['id'].toString())
           .maybeSingle();
+      if (!mounted) return;
       if (exact != null) {
         editorItem['latitude'] = exact['latitude'];
         editorItem['longitude'] = exact['longitude'];
