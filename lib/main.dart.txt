@@ -727,7 +727,7 @@ class ListingDetailsPage extends StatelessWidget {
                     const SizedBox(height: 8),
                     SizedBox(width: double.infinity, child: OutlinedButton.icon(
                       icon: const Icon(Icons.map_outlined),
-                      label: const Text('مشاهده موقعیت دقیق ملک روی نقشه'),
+                      label: const Text('مشاهده موقعیت تقریبی ملک روی نقشه'),
                       onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PropertyMapPage(focusListing: item))),
                     )),
                   ],
