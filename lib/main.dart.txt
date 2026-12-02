@@ -1169,6 +1169,9 @@ void initState() {
                 Text('املاک عسگری نهاوند', style: TextStyle(color: Colors.white70)),
               ]),
             ),
+            ListTile(leading: const Icon(Icons.map_outlined), title: const Text('نقشه دقیق فایل‌ها'), onTap: () {
+              Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const PropertyMapPage(isAdmin: true)));
+            }),
             ListTile(leading: const Icon(Icons.assignment_outlined), title: const Text('درخواست‌های ملک'), onTap: () {
               Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const PropertyRequestsAdminPage()));
             }),
@@ -1521,7 +1524,8 @@ class _MapLocationPickerDialogState extends State<MapLocationPickerDialog> {
 
 class PropertyMapPage extends StatefulWidget {
   final Map<String, dynamic>? focusListing;
-  const PropertyMapPage({super.key, this.focusListing});
+  final bool isAdmin;
+  const PropertyMapPage({super.key, this.focusListing, this.isAdmin = false});
 
   @override
   State<PropertyMapPage> createState() => _PropertyMapPageState();
@@ -1621,7 +1625,7 @@ class _PropertyMapPageState extends State<PropertyMapPage> {
       textDirection: TextDirection.rtl,
       child: Scaffold(
         appBar: AppBar(
-          title: Text(focus == null ? 'نقشه' : 'موقعیت ملک'),
+          title: Text(focus == null ? (widget.isAdmin ? 'نقشه دقیق فایل‌ها' : 'نقشه') : 'موقعیت ملک'),
           actions: [
             if (focus == null)
               IconButton(
