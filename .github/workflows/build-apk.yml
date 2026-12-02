@@ -12,6 +12,7 @@ on:
       - main
       - chatgpt/write-access-check
       - feature/public-approx-private-exact-map
+      - feature/performance-optimization
 
 permissions:
   contents: read
