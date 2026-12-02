@@ -1518,8 +1518,8 @@ class _MapLocationPickerDialogState extends State<MapLocationPickerDialog> {
                 height: 48,
                 child: const Icon(Icons.location_pin, color: Colors.red, size: 44),
               )]),
-              const RichAttributionWidget(
-                attributions: [TextSourceAttribution('© OpenStreetMap contributors')],
+              ExpandableAttributionLayer(
+                expandedBuilder: (context) => const Text('© OpenStreetMap contributors'),
               ),
             ],
           )),
@@ -1731,9 +1731,9 @@ class _PropertyMapPageState extends State<PropertyMapPage> {
                     userAgentPackageName: 'com.example.asgari_home',
                   ),
                   MarkerLayer(markers: markers),
-                  const RichAttributionWidget(
-                    attributions: [TextSourceAttribution('© OpenStreetMap contributors')],
-                  ),
+                  ExpandableAttributionLayer(
+                expandedBuilder: (context) => const Text('© OpenStreetMap contributors'),
+              ),
                 ],
               ),
 
