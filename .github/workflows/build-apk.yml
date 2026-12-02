@@ -1,6 +1,7 @@
 
 name: Build ASGARI HOME updated APK
 # CI validation for the dedicated update branch and pull requests.
+# Performance branch validation: bounded uploads and concurrent map reads.
 
 on:
   workflow_dispatch:
