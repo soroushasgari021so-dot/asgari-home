@@ -13,6 +13,7 @@ create table if not exists public.admin_property_locations (
   listing_id text primary key,
   latitude double precision not null check (latitude between -90 and 90),
   longitude double precision not null check (longitude between -180 and 180),
+  full_address text,
   updated_at timestamptz not null default now()
 );
 
@@ -28,13 +29,14 @@ create policy "Admins can manage exact property locations"
   with check ((select private.is_admin()));
 
 -- Preserve existing exact coordinates before removing them from the public table.
-insert into public.admin_property_locations (listing_id, latitude, longitude)
-select id::text, latitude, longitude
+insert into public.admin_property_locations (listing_id, latitude, longitude, full_address)
+select id::text, latitude, longitude, full_address
 from public.public_listings
 where latitude is not null and longitude is not null
 on conflict (listing_id) do update
 set latitude = excluded.latitude,
     longitude = excluded.longitude,
+    full_address = excluded.full_address,
     updated_at = now();
 
 -- Publish only a coarse location (two decimal places, roughly kilometre-scale).
@@ -49,6 +51,7 @@ alter table public.public_listings
   drop constraint if exists public_listings_location_pair_check,
   drop column if exists latitude,
   drop column if exists longitude,
+  drop column if exists full_address,
   drop constraint if exists public_listings_public_latitude_range_check,
   drop constraint if exists public_listings_public_longitude_range_check,
   drop constraint if exists public_listings_public_location_pair_check,
