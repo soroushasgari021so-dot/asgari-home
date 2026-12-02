@@ -1,17 +1,20 @@
 
 name: Build ASGARI HOME updated APK
 # CI validation for the dedicated update branch and pull requests.
+# Performance branch validation: bounded uploads and concurrent map reads.
 
 on:
   workflow_dispatch:
   pull_request:
     branches:
       - main
+      - feature/public-approx-private-exact-map
   push:
     branches:
       - main
       - chatgpt/write-access-check
       - feature/public-approx-private-exact-map
+      - feature/performance-optimization
 
 permissions:
   contents: read
