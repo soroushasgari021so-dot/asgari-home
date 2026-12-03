@@ -4279,26 +4279,69 @@ class PropertyRequestPage extends StatefulWidget {
   @override
   State<PropertyRequestPage> createState() => _PropertyRequestPageState();
 }
+
 class _PropertyRequestPageState extends State<PropertyRequestPage> {
   final name = TextEditingController(), phone = TextEditingController();
   final budget = TextEditingController(), area = TextEditingController();
   final details = TextEditingController(), deposit = TextEditingController();
   final rent = TextEditingController(), floor = TextEditingController();
-  String propertyType = 'آپارتمان', parkingStatus = 'فرقی ندارد';
-  String elevatorStatus = 'فرقی ندارد', storageStatus = 'فرقی ندارد';
+
+  String? applicantRole;
+  String propertyType = 'آپارتمان';
+  String parkingStatus = '', elevatorStatus = '', storageStatus = '';
   String category = 'خرید';
+  LatLng? selectedLocation;
   bool sending = false;
+
   bool get isRental => category == 'رهن و اجاره';
+  bool get isApartment => propertyType == 'آپارتمان';
+  List<String> get facilityOptions => applicantRole == 'مستاجر'
+      ? const ['الزامی', 'فرقی ندارد']
+      : const ['دارد', 'ندارد'];
 
   @override
   void dispose() {
-    for (final c in [name, phone, budget, area, details, deposit, rent, floor]) { c.dispose(); }
+    for (final c in [name, phone, budget, area, details, deposit, rent, floor]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
   num? readNumber(TextEditingController c) {
     final value = normalizeDigits(c.text).replaceAll('٬', '').replaceAll(',', '').trim();
     return value.isEmpty ? null : parseNumber(value);
+  }
+
+  void changeApplicantRole(String? value) {
+    if (value == null) return;
+    setState(() {
+      applicantRole = value;
+      parkingStatus = '';
+      elevatorStatus = '';
+      storageStatus = '';
+    });
+  }
+
+  void changePropertyType(String? value) {
+    if (value == null) return;
+    setState(() {
+      propertyType = value;
+      if (value != 'آپارتمان') {
+        floor.clear();
+        elevatorStatus = '';
+      }
+    });
+  }
+
+  Future<void> chooseLocation() async {
+    final initial = selectedLocation ?? nahavandMapCenter;
+    final selected = await showDialog<LatLng>(
+      context: context,
+      builder: (_) => MapLocationPickerDialog(initialLocation: initial),
+    );
+    if (selected != null && mounted) {
+      setState(() => selectedLocation = selected);
+    }
   }
 
   Future<void> submit() async {
@@ -4310,25 +4353,37 @@ class _PropertyRequestPageState extends State<PropertyRequestPage> {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('شماره تماس معتبر وارد کنید.')));
       return;
     }
+    if (applicantRole == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('ابتدا مشخص کنید مالک هستید یا مستاجر.')));
+      return;
+    }
+    if (parkingStatus.isEmpty || storageStatus.isEmpty || (isApartment && elevatorStatus.isEmpty)) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('لطفاً وضعیت پارکینگ، انباری و در صورت انتخاب آپارتمان آسانسور را مشخص کنید.')));
+      return;
+    }
     if (isRental && readNumber(deposit) == null && readNumber(rent) == null) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('مبلغ رهن یا اجاره را وارد کنید.')));
       return;
     }
+
     setState(() => sending = true);
     try {
       await Supabase.instance.client.from('property_requests').insert({
         'customer_name': name.text.trim(),
         'phone': normalizeDigits(phone.text.trim()),
+        'applicant_role': applicantRole,
         'request_type': category,
         'budget': isRental ? null : readNumber(budget),
         'area': readNumber(area),
         'property_type': propertyType,
         'deposit_amount': isRental ? readNumber(deposit) : null,
         'monthly_rent': isRental ? readNumber(rent) : null,
-        'floor_number': int.tryParse(normalizeDigits(floor.text.trim())),
+        'floor_number': isApartment ? int.tryParse(normalizeDigits(floor.text.trim())) : null,
         'parking_status': parkingStatus,
-        'elevator_status': elevatorStatus,
+        'elevator_status': isApartment ? elevatorStatus : null,
         'storage_status': storageStatus,
+        'latitude': selectedLocation?.latitude,
+        'longitude': selectedLocation?.longitude,
         'details': details.text.trim(),
         'status': 'جدید',
       });
@@ -4342,12 +4397,12 @@ class _PropertyRequestPageState extends State<PropertyRequestPage> {
     }
   }
 
-  Widget dropdown(String label, String value, List<String> options, ValueChanged<String?> onChanged) =>
+  Widget dropdown(String label, String? value, List<String> options, ValueChanged<String?> onChanged) =>
       DropdownButtonFormField<String>(
-        initialValue: value,
+        initialValue: value == null || value.isEmpty ? null : value,
         decoration: InputDecoration(labelText: label),
         items: options.map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
-        onChanged: onChanged,
+        onChanged: sending ? null : onChanged,
       );
 
   Widget field(
@@ -4377,11 +4432,9 @@ class _PropertyRequestPageState extends State<PropertyRequestPage> {
       body: ListView(padding: const EdgeInsets.all(16), children: [
         const Text('مشخصات و شرایط ملک موردنظر را وارد کنید تا کارشناسان املاک عسگری با شما تماس بگیرند.', style: TextStyle(height: 1.7)),
         const SizedBox(height: 14),
-        field(
-          name,
-          'نام و نام خانوادگی',
-          keyboardType: TextInputType.text,
-        ),
+        dropdown('ابتدا مشخص کنید', applicantRole, const ['مالک', 'مستاجر'], changeApplicantRole),
+        const SizedBox(height: 10),
+        field(name, 'نام و نام خانوادگی', keyboardType: TextInputType.text),
         const SizedBox(height: 10),
         TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'شماره تماس')),
         const SizedBox(height: 10),
@@ -4396,15 +4449,37 @@ class _PropertyRequestPageState extends State<PropertyRequestPage> {
         const SizedBox(height: 10),
         field(area, 'متراژ موردنظر (مترمربع)', decimal: true),
         const SizedBox(height: 10),
-        dropdown('نوع ملک', propertyType, const ['ویلایی', 'آپارتمان', 'زمین', 'باغ'], (v) { if (v != null) setState(() => propertyType = v); }),
-        const SizedBox(height: 10),
-        field(floor, 'طبقه (اختیاری)'),
-        const SizedBox(height: 10),
-        dropdown('پارکینگ', parkingStatus, const ['فرقی ندارد', 'دارد', 'ندارد'], (v) { if (v != null) setState(() => parkingStatus = v); }),
-        const SizedBox(height: 10),
-        dropdown('آسانسور', elevatorStatus, const ['فرقی ندارد', 'دارد', 'ندارد'], (v) { if (v != null) setState(() => elevatorStatus = v); }),
-        const SizedBox(height: 10),
-        dropdown('انباری', storageStatus, const ['فرقی ندارد', 'دارد', 'ندارد'], (v) { if (v != null) setState(() => storageStatus = v); }),
+        dropdown('نوع ملک', propertyType, const ['ویلایی', 'آپارتمان', 'زمین', 'باغ', 'مغازه تجاری'], changePropertyType),
+        if (isApartment) ...[
+          const SizedBox(height: 10),
+          field(floor, 'طبقه (اختیاری)'),
+        ],
+        if (applicantRole != null) ...[
+          const SizedBox(height: 10),
+          dropdown('پارکینگ', parkingStatus, facilityOptions, (v) { if (v != null) setState(() => parkingStatus = v); }),
+          const SizedBox(height: 10),
+          if (isApartment) ...[
+            dropdown('آسانسور', elevatorStatus, facilityOptions, (v) { if (v != null) setState(() => elevatorStatus = v); }),
+            const SizedBox(height: 10),
+          ],
+          dropdown('انباری', storageStatus, facilityOptions, (v) { if (v != null) setState(() => storageStatus = v); }),
+        ],
+        const SizedBox(height: 12),
+        const Text('ثبت روی نقشه', style: TextStyle(fontWeight: FontWeight.bold)),
+        const SizedBox(height: 6),
+        OutlinedButton.icon(
+          onPressed: sending ? null : chooseLocation,
+          icon: const Icon(Icons.map_outlined),
+          label: Text(selectedLocation == null ? 'انتخاب موقعیت ملک روی نقشه' : 'تغییر موقعیت ثبت‌شده روی نقشه'),
+        ),
+        if (selectedLocation != null)
+          Row(children: [
+            Expanded(child: Text(
+              'موقعیت انتخاب‌شده: ${selectedLocation!.latitude.toStringAsFixed(5)}, ${selectedLocation!.longitude.toStringAsFixed(5)}',
+              style: const TextStyle(fontSize: 11, color: Colors.grey),
+            )),
+            TextButton(onPressed: sending ? null : () => setState(() => selectedLocation = null), child: const Text('حذف')),
+          ]),
         const SizedBox(height: 10),
         field(details, 'توضیحات و امکانات دلخواه (اختیاری)', maxLines: 4),
         const SizedBox(height: 18),
@@ -4503,6 +4578,7 @@ class _PropertyRequestsAdminPageState extends State<PropertyRequestsAdminPage> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [Expanded(child: Text((x['customer_name'] ?? 'بدون نام').toString(), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16))), Chip(label: Text(status), visualDensity: VisualDensity.compact)]),
         Text('نوع درخواست: ${x['request_type'] ?? '-'}'),
+        if (x['applicant_role'] != null) Text('وضعیت متقاضی: ${x['applicant_role']}'),
         Text('تماس: ${x['phone'] ?? '-'}'),
         if (x['property_type'] != null) Text('نوع ملک: ${x['property_type']}'),
         if (x['budget'] != null) Text('بودجه/قیمت: ${formatMoney(x['budget'].toString())} تومان'),
@@ -4512,6 +4588,12 @@ class _PropertyRequestsAdminPageState extends State<PropertyRequestsAdminPage> {
         if (x['floor_number'] != null) Text('طبقه: ${x['floor_number']}'),
         Text('پارکینگ: ${x['parking_status'] ?? 'نامشخص'} | آسانسور: ${x['elevator_status'] ?? 'نامشخص'} | انباری: ${x['storage_status'] ?? 'نامشخص'}'),
         if ((x['details'] ?? '').toString().trim().isNotEmpty) Text('توضیحات: ${x['details']}'),
+        if (x['latitude'] != null && x['longitude'] != null)
+          Align(alignment: Alignment.centerRight, child: TextButton.icon(
+            onPressed: () => launchUrl(Uri.parse('https://www.google.com/maps/search/?api=1&query=${x['latitude']},${x['longitude']}'), mode: LaunchMode.externalApplication),
+            icon: const Icon(Icons.map_outlined),
+            label: const Text('مشاهده موقعیت ثبت‌شده روی نقشه'),
+          )),
         const SizedBox(height: 8),
         Row(children: [
           const Text('وضعیت:'),
