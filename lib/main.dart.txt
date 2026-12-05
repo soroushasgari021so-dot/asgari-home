@@ -243,7 +243,7 @@ class _PublicListingsState extends State<PublicListings> {
   Future<List<Map<String, dynamic>>> loadListings() async {
     final response = await Supabase.instance.client
         .from('public_listings')
-        .select()
+        .select('id, property_id, title, property_type, deal_type, area_m2, bedrooms, price, mortgage, monthly_rent, description, is_published, created_at, floor_number, deposit_amount, sale_price, area, category, neighborhood, display_price, image_urls, parking_type, storage_status, document_status, elevator_status, view_count, file_code, public_latitude, public_longitude')
         .eq('is_published', true)
         .order('created_at', ascending: false);
 
