@@ -4,6 +4,8 @@ import 'dart:io';
 
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -240,8 +242,8 @@ class _PublicListingsState extends State<PublicListings> {
 
   Future<List<Map<String, dynamic>>> loadListings() async {
     final response = await Supabase.instance.client
-        .from('public_listings')
-        .select()
+         .from('public_listings')
+        .select('id, property_id, title, property_type, deal_type, area_m2, bedrooms, price, mortgage, monthly_rent, description, is_published, created_at, floor_number, deposit_amount, sale_price, area, category, neighborhood, display_price, image_urls, parking_type, storage_status, document_status, elevator_status, view_count, file_code, public_latitude, public_longitude')
         .eq('is_published', true)
         .order('created_at', ascending: false);
 
@@ -587,7 +589,6 @@ class ListingDetailsPage extends StatelessWidget {
     final documentStatus = item['document_status']?.toString() ?? '';
     final area = item['area']?.toString() ?? '';
     final neighborhood = item['neighborhood']?.toString() ?? '';
-    final address = item['full_address']?.toString() ?? '';
     final bedrooms = item['bedrooms']?.toString() ?? '';
     final floor = item['floor_number']?.toString() ?? '';
     final description = item['description']?.toString() ?? '';
@@ -722,7 +723,14 @@ class ListingDetailsPage extends StatelessWidget {
                   detailRow(Icons.bed, 'تعداد اتاق خواب', bedrooms),
                   detailRow(Icons.layers, 'طبقه', floor),
                   detailRow(Icons.location_city, 'محله', neighborhood),
-                  detailRow(Icons.location_on, 'آدرس', address),
+                  if (item['public_latitude'] != null && item['public_longitude'] != null) ...[
+                    const SizedBox(height: 8),
+                    SizedBox(width: double.infinity, child: OutlinedButton.icon(
+                      icon: const Icon(Icons.map_outlined),
+                      label: const Text('مشاهده موقعیت تقریبی ملک روی نقشه'),
+                      onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PropertyMapPage(focusListing: item))),
+                    )),
+                  ],
                   if (description.isNotEmpty) ...[
                     const SizedBox(height: 12),
                     const Text(
@@ -1034,7 +1042,7 @@ void initState() {
   Future<List<Map<String, dynamic>>> loadListings() async {
     final response = await Supabase.instance.client
         .from('public_listings')
-        .select()
+        .select('*, owner:owners(id, full_name, phone)')
         .order('created_at', ascending: false);
 
     return List<Map<String, dynamic>>.from(response);
@@ -1049,10 +1057,24 @@ void initState() {
   }
 
   Future<void> openEditor([Map<String, dynamic>? item]) async {
+    Map<String, dynamic>? editorItem = item == null ? null : Map<String, dynamic>.from(item);
+    if (editorItem != null) {
+      final exact = await Supabase.instance.client
+          .from('admin_property_locations')
+          .select('latitude, longitude, full_address')
+          .eq('listing_id', editorItem['id'].toString())
+          .maybeSingle();
+      if (!mounted) return;
+      if (exact != null) {
+        editorItem['latitude'] = exact['latitude'];
+        editorItem['longitude'] = exact['longitude'];
+        editorItem['full_address'] = exact['full_address'];
+      }
+    }
     final result = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => PropertyEditorDialog(item: item),
+      builder: (_) => PropertyEditorDialog(item: editorItem),
     );
 
     if (result == true && mounted) {
@@ -1160,6 +1182,9 @@ void initState() {
                 Text('املاک عسگری نهاوند', style: TextStyle(color: Colors.white70)),
               ]),
             ),
+            ListTile(leading: const Icon(Icons.map_outlined), title: const Text('نقشه دقیق فایل‌ها'), onTap: () {
+              Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const PropertyMapPage(isAdmin: true)));
+            }),
             ListTile(leading: const Icon(Icons.assignment_outlined), title: const Text('درخواست‌های ملک'), onTap: () {
               Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const PropertyRequestsAdminPage()));
             }),
@@ -1348,6 +1373,24 @@ final item = items[index - 1];
                         Text(
                           'محله: ${item['neighborhood'] ?? 'ثبت نشده'}',
                         ),
+                        if (item['owner'] is Map && (item['owner']['full_name'] ?? '').toString().isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: Row(children: [
+                              const Icon(Icons.person_outline, size: 17, color: gold),
+                              const SizedBox(width: 5),
+                              Expanded(child: Text('مالک: ${item['owner']['full_name']} | ${item['owner']['phone'] ?? 'بدون شماره'}', style: const TextStyle(fontSize: 12))),
+                              if ((item['owner']['phone'] ?? '').toString().isNotEmpty)
+                                IconButton(
+                                  tooltip: 'تماس با مالک',
+                                  visualDensity: VisualDensity.compact,
+                                  icon: const Icon(Icons.call, color: Colors.green),
+                                  onPressed: () => launchUrl(Uri(scheme: 'tel', path: item['owner']['phone'].toString()), mode: LaunchMode.externalApplication),
+                                ),
+                            ]),
+                          )
+                        else
+                          const Text('اطلاعات مالک ثبت نشده', style: TextStyle(fontSize: 11, color: Colors.grey)),
                         const SizedBox(height: 8),
                         Row(
                           children: [
@@ -1424,6 +1467,406 @@ IconButton(
     );
   }
 }
+
+// -------------------- PROPERTY MAPS --------------------
+
+const LatLng nahavandMapCenter = LatLng(34.1885, 48.3764);
+
+class MapLocationPickerDialog extends StatefulWidget {
+  final LatLng initialLocation;
+  const MapLocationPickerDialog({super.key, required this.initialLocation});
+
+  @override
+  State<MapLocationPickerDialog> createState() => _MapLocationPickerDialogState();
+}
+
+class _MapLocationPickerDialogState extends State<MapLocationPickerDialog> {
+  late LatLng selected;
+
+  @override
+  void initState() {
+    super.initState();
+    selected = widget.initialLocation;
+  }
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+    textDirection: TextDirection.rtl,
+    child: AlertDialog(
+      title: const Text('انتخاب موقعیت ملک'),
+      content: SizedBox(
+        width: 560,
+        height: 430,
+        child: Column(children: [
+          const Text('برای تعیین محل دقیق، نقطه موردنظر را روی نقشه لمس کنید.'),
+          const SizedBox(height: 8),
+          Expanded(child: FlutterMap(
+            options: MapOptions(
+              initialCenter: selected,
+              initialZoom: 15,
+              onTap: (_, point) => setState(() => selected = point),
+            ),
+            children: [
+              TileLayer(
+                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                keepBuffer: 3,
+                // Identify the app correctly to comply with OSM tile usage policy.
+                userAgentPackageName: 'com.example.asgari_home',
+              ),
+              MarkerLayer(markers: [Marker(
+                point: selected,
+                width: 48,
+                height: 48,
+                child: const Icon(Icons.location_pin, color: Colors.red, size: 44),
+              )]),
+              ExpandableAttributionLayer(
+                expandedBuilder: (context) => const Text('© OpenStreetMap contributors'),
+              ),
+            ],
+          )),
+          const SizedBox(height: 8),
+          Text('عرض: ${selected.latitude.toStringAsFixed(6)} | طول: ${selected.longitude.toStringAsFixed(6)}', style: const TextStyle(fontSize: 11)),
+        ]),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('انصراف')),
+        FilledButton(onPressed: () => Navigator.pop(context, selected), child: const Text('ثبت موقعیت')),
+      ],
+    ),
+  );
+}
+
+class PropertyMapPage extends StatefulWidget {
+  final Map<String, dynamic>? focusListing;
+  final bool isAdmin;
+  const PropertyMapPage({super.key, this.focusListing, this.isAdmin = false});
+
+  @override
+  State<PropertyMapPage> createState() => _PropertyMapPageState();
+}
+
+class _PropertyMapPageState extends State<PropertyMapPage> {
+  late Future<List<Map<String, dynamic>>> listingsFuture;
+  final MapController _mapController = MapController();
+  late double _currentZoom;
+
+  @override
+  void initState() {
+    super.initState();
+    _currentZoom = widget.focusListing == null ? 13 : 16;
+    listingsFuture = loadMappedListings();
+  }
+
+  Future<List<Map<String, dynamic>>> loadMappedListings() async {
+    final client = Supabase.instance.client;
+    if (widget.isAdmin) {
+      // These independent reads can run together; sequential reads added
+      // one full network round-trip to every admin map opening.
+      final results = await Future.wait([
+        client.from('public_listings')
+            .select('id, title, category, property_type, neighborhood, display_price, sale_price, deposit_amount, monthly_rent, image_urls, is_published'),
+        client.from('admin_property_locations')
+            .select('listing_id, latitude, longitude'),
+      ]);
+      final rows = results[0];
+      final exactRows = results[1];
+      final exactById = <String, Map<String, dynamic>>{
+        for (final row in exactRows) row['listing_id'].toString(): Map<String, dynamic>.from(row),
+      };
+      return List<Map<String, dynamic>>.from(rows)
+          .where((row) => exactById.containsKey(row['id'].toString()))
+          .map((row) {
+        final exact = exactById[row['id'].toString()]!;
+        return {
+          ...Map<String, dynamic>.from(row),
+          'public_latitude': exact['latitude'],
+          'public_longitude': exact['longitude'],
+        };
+      }).toList();
+    }
+    final rows = await client.from('public_listings')
+        .select('id, title, category, property_type, neighborhood, display_price, sale_price, deposit_amount, monthly_rent, image_urls, public_latitude, public_longitude, is_published')
+        .eq('is_published', true)
+        .not('public_latitude', 'is', null)
+        .not('public_longitude', 'is', null);
+    return List<Map<String, dynamic>>.from(rows);
+  }
+
+  Future<void> openDirections(Map<String, dynamic> listing) async {
+    final lat = double.tryParse(listing['public_latitude'].toString());
+    final lng = double.tryParse(listing['public_longitude'].toString());
+    if (lat == null || lng == null) {
+      return;
+    }
+    final uri = Uri.parse('https://www.google.com/maps/dir/?api=1&destination=$lat,$lng');
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  }
+
+  void _moveToCenter(LatLng center, {double? zoom}) {
+    final nextZoom = (zoom ?? _currentZoom).clamp(3.0, 19.0).toDouble();
+    _currentZoom = nextZoom;
+    _mapController.move(center, nextZoom);
+  }
+
+  Future<void> _copyCoordinates(Map<String, dynamic> listing) async {
+    final lat = listing['public_latitude'].toString();
+    final lng = listing['public_longitude'].toString();
+    await Clipboard.setData(ClipboardData(text: '$lat, $lng'));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('مختصات موقعیت تقریبی کپی شد')),
+    );
+  }
+
+  void showListing(Map<String, dynamic> listing) {
+    showModalBottomSheet(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: SafeArea(child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text((listing['title'] ?? 'ملک').toString(), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 6),
+            Text('${listing['category'] ?? ''} | ${listing['property_type'] ?? ''} | ${listing['neighborhood'] ?? 'نهاوند'}'),
+            const SizedBox(height: 10),
+            Row(children: [
+              Expanded(child: OutlinedButton.icon(
+                onPressed: () {
+                  Navigator.pop(sheetContext);
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => ListingDetailsPage(item: listing)));
+                },
+                icon: const Icon(Icons.home_work_outlined),
+                label: const Text('جزئیات آگهی'),
+              )),
+              const SizedBox(width: 8),
+              Expanded(child: FilledButton.icon(
+                onPressed: () => openDirections(listing),
+                icon: const Icon(Icons.directions),
+                label: const Text('مسیریابی'),
+              )),
+            ]),
+          ]),
+        )),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final focus = widget.focusListing;
+    final center = focus != null && focus['public_latitude'] != null && focus['public_longitude'] != null
+        ? LatLng(double.parse(focus['public_latitude'].toString()), double.parse(focus['public_longitude'].toString()))
+        : nahavandMapCenter;
+
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(focus == null ? (widget.isAdmin ? 'نقشه دقیق فایل‌ها' : 'نقشه') : 'موقعیت ملک'),
+          actions: [
+            if (focus == null)
+              IconButton(
+                tooltip: 'بارگذاری مجدد آگهی‌ها',
+                onPressed: () => setState(() => listingsFuture = loadMappedListings()),
+                icon: const Icon(Icons.refresh),
+              ),
+          ],
+        ),
+        body: FutureBuilder<List<Map<String, dynamic>>>(
+          future: listingsFuture,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Center(child: CircularProgressIndicator(color: gold));
+            }
+            if (snapshot.hasError) {
+              return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.map_outlined, size: 48, color: gold),
+                const SizedBox(height: 12),
+                const Text('دریافت موقعیت آگهی‌ها ناموفق بود.'),
+                TextButton(
+                  onPressed: () => setState(() => listingsFuture = loadMappedListings()),
+                  child: const Text('تلاش مجدد'),
+                ),
+              ]));
+            }
+
+            final allItems = snapshot.data ?? [];
+            // When opened from a listing, show only that listing's marker.
+            final items = focus == null
+                ? allItems
+                : allItems.where((item) => item['id'].toString() == focus['id'].toString()).toList();
+
+            final markers = items.map((item) {
+              final lat = double.tryParse(item['public_latitude'].toString());
+              final lng = double.tryParse(item['public_longitude'].toString());
+              if (lat == null || lng == null) {
+                return null;
+              }
+              final isFocused = focus != null && item['id'].toString() == focus['id'].toString();
+              return Marker(
+                point: LatLng(lat, lng),
+                width: isFocused ? 62 : 50,
+                height: isFocused ? 66 : 54,
+                child: GestureDetector(
+                  onTap: () => showListing(item),
+                  child: Icon(
+                    Icons.location_pin,
+                    color: isFocused ? gold : const Color(0xFFD84343),
+                    size: isFocused ? 58 : 46,
+                    shadows: const [Shadow(color: Colors.black54, blurRadius: 5, offset: Offset(0, 2))],
+                  ),
+                ),
+              );
+            }).whereType<Marker>().toList();
+
+            return Stack(children: [
+              FlutterMap(
+                mapController: _mapController,
+                options: MapOptions(
+                  initialCenter: center,
+                  initialZoom: _currentZoom,
+                  onPositionChanged: (camera, hasGesture) {
+                    _currentZoom = camera.zoom;
+                  },
+                ),
+                children: [
+                  TileLayer(
+                    urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                    keepBuffer: 3,
+                    // Identify the app correctly to comply with OSM tile usage policy.
+                    userAgentPackageName: 'com.example.asgari_home',
+                  ),
+                  MarkerLayer(markers: markers),
+                  ExpandableAttributionLayer(
+                expandedBuilder: (context) => const Text('© OpenStreetMap contributors'),
+              ),
+                ],
+              ),
+
+              // Map information and listing count.
+              Positioned(
+                right: 12,
+                top: 12,
+                child: Card(
+                  elevation: 3,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      const Icon(Icons.location_on, color: gold, size: 19),
+                      const SizedBox(width: 5),
+                      Text(
+                        focus == null ? 'آگهی‌های روی نقشه: ${markers.length}' : 'موقعیت آگهی انتخاب‌شده',
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                      ),
+                    ]),
+                  ),
+                ),
+              ),
+
+              // Free built-in zoom and recenter controls.
+              Positioned(
+                left: 12,
+                top: 12,
+                child: Card(
+                  elevation: 3,
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    IconButton(
+                      tooltip: 'بزرگ‌نمایی',
+                      onPressed: () => _moveToCenter(_mapController.camera.center, zoom: _currentZoom + 1),
+                      icon: const Icon(Icons.add),
+                    ),
+                    const Divider(height: 1),
+                    IconButton(
+                      tooltip: 'کوچک‌نمایی',
+                      onPressed: () => _moveToCenter(_mapController.camera.center, zoom: _currentZoom - 1),
+                      icon: const Icon(Icons.remove),
+                    ),
+                    const Divider(height: 1),
+                    IconButton(
+                      tooltip: 'بازگشت به مرکز نقشه',
+                      onPressed: () => _moveToCenter(center, zoom: focus == null ? 13 : 16),
+                      icon: const Icon(Icons.my_location, color: gold),
+                    ),
+                  ]),
+                ),
+              ),
+
+              if (focus != null)
+                Positioned(
+                  left: 12,
+                  right: 12,
+                  bottom: 16,
+                  child: Card(
+                    elevation: 5,
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Row(children: [
+                          const Icon(Icons.verified_outlined, color: gold),
+                          const SizedBox(width: 7),
+                          Expanded(
+                            child: Text(
+                              (focus['title'] ?? 'آگهی انتخاب‌شده').toString(),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                        ]),
+                        const SizedBox(height: 5),
+                        Text(
+                          '${focus['category'] ?? ''} | ${focus['property_type'] ?? ''} | ${focus['neighborhood'] ?? 'نهاوند'}',
+                          style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12),
+                        ),
+                        const SizedBox(height: 9),
+                        Row(children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () => _copyCoordinates(focus),
+                              icon: const Icon(Icons.copy, size: 18),
+                              label: const Text('کپی مختصات'),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: FilledButton.icon(
+                              style: FilledButton.styleFrom(backgroundColor: black, foregroundColor: gold),
+                              onPressed: () => openDirections(focus),
+                              icon: const Icon(Icons.directions),
+                              label: const Text('مسیریابی'),
+                            ),
+                          ),
+                        ]),
+                      ]),
+                    ),
+                  ),
+                ),
+
+              if (focus == null && markers.isEmpty)
+                Positioned(
+                  left: 18,
+                  right: 18,
+                  bottom: 22,
+                  child: Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: const Text(
+                        'هنوز آگهی منتشرشده‌ای با موقعیت ثبت‌شده روی نقشه وجود ندارد.',
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ),
+                ),
+            ]);
+          },
+        ),
+      ),
+    );
+  }
+}
+
 // -------------------- HELPERS --------------------
 
 String normalizeDigits(String value) {
@@ -1526,6 +1969,12 @@ class _PropertyEditorDialogState extends State<PropertyEditorDialog> {
   late final TextEditingController rentController;
   late final TextEditingController displayPriceController;
   late final TextEditingController descriptionController;
+  late final TextEditingController ownerNameController;
+  late final TextEditingController ownerPhoneController;
+  late final TextEditingController ownerNotesController;
+  late final TextEditingController latitudeController;
+  late final TextEditingController longitudeController;
+  String? existingOwnerId;
 
   String category = 'فروش';
   String propertyType = 'آپارتمان';
@@ -1611,6 +2060,15 @@ class _PropertyEditorDialogState extends State<PropertyEditorDialog> {
     descriptionController = TextEditingController(
       text: item['description']?.toString() ?? '',
     );
+    final ownerData = item['owner'] is Map
+        ? Map<String, dynamic>.from(item['owner'] as Map)
+        : <String, dynamic>{};
+    existingOwnerId = item['owner_id']?.toString();
+    ownerNameController = TextEditingController(text: ownerData['full_name']?.toString() ?? '');
+    ownerPhoneController = TextEditingController(text: ownerData['phone']?.toString() ?? '');
+    ownerNotesController = TextEditingController(text: ownerData['notes']?.toString() ?? '');
+    latitudeController = TextEditingController(text: item['latitude']?.toString() ?? '');
+    longitudeController = TextEditingController(text: item['longitude']?.toString() ?? '');
 
     if (item['image_urls'] is List) {
       existingImages = List<String>.from(item['image_urls']);
@@ -1662,6 +2120,11 @@ class _PropertyEditorDialogState extends State<PropertyEditorDialog> {
     rentController.dispose();
     displayPriceController.dispose();
     descriptionController.dispose();
+    ownerNameController.dispose();
+    ownerPhoneController.dispose();
+    ownerNotesController.dispose();
+    latitudeController.dispose();
+    longitudeController.dispose();
     super.dispose();
   }
 
@@ -1719,37 +2182,40 @@ class _PropertyEditorDialogState extends State<PropertyEditorDialog> {
 
   Future<List<String>> uploadNewImages() async {
     final client = Supabase.instance.client;
-    final uploadedUrls = <String>[];
-
-    for (final image in newImages) {
-      final extension = image.name.contains('.')
-          ? image.name.split('.').last.toLowerCase()
-          : 'jpg';
-
-      final fileName =
-          '${DateTime.now().microsecondsSinceEpoch}_${uploadedUrls.length}.$extension';
-
-      final user = client.auth.currentUser;
-      if (user == null) {
-        throw Exception('نشست مدیر منقضی شده است. دوباره وارد شوید.');
-      }
-
-      final path = '${user.id}/$fileName';
-
-      await client.storage.from('property-images').uploadBinary(
-            path,
-            await image.readAsBytes(),
-            fileOptions: FileOptions(
-              contentType: contentTypeFor(extension),
-              upsert: false,
-            ),
-          );
-
-      uploadedUrls.add(
-        client.storage.from('property-images').getPublicUrl(path),
-      );
+    final user = client.auth.currentUser;
+    if (user == null) {
+      throw Exception('نشست مدیر منقضی شده است. دوباره وارد شوید.');
     }
 
+    // Upload a small bounded batch concurrently: avoids serial network waits
+    // without overwhelming mobile connections or the Storage service.
+    final uploadedUrls = List<String>.filled(newImages.length, '');
+    var nextIndex = 0;
+    Future<void> uploadWorker() async {
+      while (true) {
+        if (nextIndex >= newImages.length) return;
+        final index = nextIndex++;
+        final image = newImages[index];
+        final extension = image.name.contains('.')
+            ? image.name.split('.').last.toLowerCase()
+            : 'jpg';
+        final fileName = '${DateTime.now().microsecondsSinceEpoch}_$index.$extension';
+        final path = '${user.id}/$fileName';
+        final bytes = await image.readAsBytes();
+        await client.storage.from('property-images').uploadBinary(
+          path,
+          bytes,
+          fileOptions: FileOptions(
+            contentType: contentTypeFor(extension),
+            upsert: false,
+          ),
+        );
+        uploadedUrls[index] = client.storage.from('property-images').getPublicUrl(path);
+      }
+    }
+
+    final workerCount = newImages.length < 3 ? newImages.length : 3;
+    await Future.wait(List.generate(workerCount, (_) => uploadWorker()));
     return uploadedUrls;
   }
 
@@ -1765,6 +2231,46 @@ class _PropertyEditorDialogState extends State<PropertyEditorDialog> {
 
       final uploadedUrls = await uploadNewImages();
       final allImages = [...existingImages, ...uploadedUrls];
+      final ownerName = ownerNameController.text.trim();
+      final ownerPhone = normalizeDigits(ownerPhoneController.text.trim());
+      String? ownerId = existingOwnerId;
+      if (ownerName.isNotEmpty || ownerPhone.isNotEmpty || ownerNotesController.text.trim().isNotEmpty) {
+        final digitsOnlyPhone = ownerPhone.replaceAll(RegExp(r'[^0-9]'), '');
+        final nationalPhone = digitsOnlyPhone.startsWith('98') && digitsOnlyPhone.length == 12
+            ? '0${digitsOnlyPhone.substring(2)}'
+            : digitsOnlyPhone;
+        if (ownerName.isEmpty || !RegExp(r'^09\d{9}$').hasMatch(nationalPhone)) {
+          throw Exception('نام مالک و شماره همراه معتبر ۱۱ رقمی (09...) الزامی است.');
+        }
+        final ownerPayload = <String, dynamic>{
+          'full_name': ownerName,
+          'phone': nationalPhone,
+          'notes': ownerNotesController.text.trim(),
+        };
+        if (ownerId != null && ownerId.isNotEmpty) {
+          await client.from('owners').update(ownerPayload).eq('id', ownerId);
+        } else {
+          final matchingOwner = await client.from('owners').select('id').eq('phone', nationalPhone).maybeSingle();
+          if (matchingOwner != null) {
+            final matchingOwnerId = matchingOwner['id'].toString();
+            ownerId = matchingOwnerId;
+            await client.from('owners').update(ownerPayload).eq('id', matchingOwnerId);
+          } else {
+            final createdOwner = await client.from('owners').insert(ownerPayload).select('id').single();
+            ownerId = createdOwner['id'].toString();
+          }
+        }
+      } else {
+        ownerId = null;
+      }
+      final latitude = parseNumber(latitudeController.text);
+      final longitude = parseNumber(longitudeController.text);
+      if ((latitude == null) != (longitude == null)) {
+        throw Exception('برای موقعیت ملک، طول و عرض جغرافیایی را کامل انتخاب کنید.');
+      }
+      if (latitude != null && (latitude < -90 || latitude > 90 || longitude! < -180 || longitude > 180)) {
+        throw Exception('مختصات جغرافیایی معتبر نیست.');
+      }
 
       final data = <String, dynamic>{
         'title': titleController.text.trim(),
@@ -1776,7 +2282,6 @@ class _PropertyEditorDialogState extends State<PropertyEditorDialog> {
         'document_status': documentStatus,
         'area': parseNumber(areaController.text),
         'neighborhood': neighborhoodController.text.trim(),
-        'full_address': addressController.text.trim(),
         'bedrooms': parseInteger(bedroomsController.text),
         'floor_number': parseInteger(floorController.text),
         'sale_price': parseNumber(salePriceController.text),
@@ -1784,19 +2289,32 @@ class _PropertyEditorDialogState extends State<PropertyEditorDialog> {
         'monthly_rent': parseNumber(rentController.text),
         'display_price': displayPriceController.text.trim(),
         'description': descriptionController.text.trim(),
+        'owner_id': ownerId,
         'is_published': published,
         'image_urls': allImages,
       };
 
+      String listingId;
       if (widget.item == null) {
-        await client.from('public_listings').insert(data);
+        final created = await client.from('public_listings').insert(data).select('id').single();
+        listingId = created['id'].toString();
       } else {
-        await client
-            .from('public_listings')
-            .update(data)
-            .eq('id', widget.item!['id'].toString());
+        listingId = widget.item!['id'].toString();
+        await client.from('public_listings').update(data).eq('id', listingId);
       }
 
+      final exactAddress = addressController.text.trim();
+      if ((latitude != null && longitude != null) || exactAddress.isNotEmpty) {
+        await client.from('admin_property_locations').upsert({
+          'listing_id': listingId,
+          'latitude': latitude,
+          'longitude': longitude,
+          'full_address': exactAddress.isEmpty ? null : exactAddress,
+          'updated_at': DateTime.now().toUtc().toIso8601String(),
+        }, onConflict: 'listing_id');
+      } else {
+        await client.from('admin_property_locations').delete().eq('listing_id', listingId);
+      }
       if (!mounted) return;
       Navigator.pop(context, true);
     } catch (e) {
@@ -2120,6 +2638,33 @@ enabled: enabled,
                   ),
                   textField('محله', neighborhoodController),
                   textField('آدرس کامل', addressController),
+                  const Divider(height: 24),
+                  const Align(alignment: Alignment.centerRight, child: Text('اطلاعات خصوصی مالک (فقط پنل مدیریت)', style: TextStyle(fontWeight: FontWeight.bold, color: gold))),
+                  const SizedBox(height: 10),
+                  textField('نام و نام خانوادگی مالک', ownerNameController),
+                  textField('شماره همراه مالک', ownerPhoneController, keyboardType: TextInputType.phone),
+                  textField('یادداشت هماهنگی با مالک', ownerNotesController, maxLines: 2),
+                  const Divider(height: 24),
+                  const Align(alignment: Alignment.centerRight, child: Text('موقعیت ملک روی نقشه', style: TextStyle(fontWeight: FontWeight.bold))),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: saving ? null : () async {
+                      final initial = latitudeController.text.isNotEmpty && longitudeController.text.isNotEmpty
+                          ? LatLng(double.parse(latitudeController.text), double.parse(longitudeController.text))
+                          : const LatLng(34.1885, 48.3764);
+                      final selected = await showDialog<LatLng>(context: context, builder: (_) => MapLocationPickerDialog(initialLocation: initial));
+                      if (selected != null && mounted) {
+                        setState(() {
+                          latitudeController.text = selected.latitude.toStringAsFixed(7);
+                          longitudeController.text = selected.longitude.toStringAsFixed(7);
+                        });
+                      }
+                    },
+                    icon: const Icon(Icons.map_outlined),
+                    label: Text(latitudeController.text.isEmpty ? 'انتخاب موقعیت روی نقشه' : 'تغییر موقعیت انتخاب‌شده'),
+                  ),
+                  if (latitudeController.text.isNotEmpty && longitudeController.text.isNotEmpty)
+                    Text('مختصات ثبت‌شده: ${latitudeController.text}, ${longitudeController.text}', style: const TextStyle(fontSize: 11, color: Colors.grey)),
                   textField(
                     'تعداد اتاق خواب',
                     bedroomsController,
@@ -3570,6 +4115,7 @@ if (response.statusCode != 200) {
                     _ToolTile(icon: Icons.calculate, title: 'تبدیل رهن و اجاره', onTap: () { Navigator.pop(sheetContext); openPage(const RentConvertPage()); }),
                     _ToolTile(icon: Icons.assignment_ind, title: 'ثبت درخواست ملک', onTap: () { Navigator.pop(sheetContext); openPage(const PropertyRequestPage()); }),
                     _ToolTile(icon: Icons.apartment, title: 'مشارکت در ساخت', onTap: () { Navigator.pop(sheetContext); openPage(const ConstructionCalculatorPage()); }),
+                    _ToolTile(icon: Icons.map_outlined, title: 'نقشه', onTap: () { Navigator.pop(sheetContext); openPage(const PropertyMapPage()); }),
                     _ToolTile(icon: Icons.brightness_6_outlined, title: 'حالت روشن / تاریک', onTap: () { Navigator.pop(sheetContext); showThemeModeDialog(context); }),
                   ],
                 ),
@@ -3733,26 +4279,69 @@ class PropertyRequestPage extends StatefulWidget {
   @override
   State<PropertyRequestPage> createState() => _PropertyRequestPageState();
 }
+
 class _PropertyRequestPageState extends State<PropertyRequestPage> {
   final name = TextEditingController(), phone = TextEditingController();
   final budget = TextEditingController(), area = TextEditingController();
   final details = TextEditingController(), deposit = TextEditingController();
   final rent = TextEditingController(), floor = TextEditingController();
-  String propertyType = 'آپارتمان', parkingStatus = 'فرقی ندارد';
-  String elevatorStatus = 'فرقی ندارد', storageStatus = 'فرقی ندارد';
+
+  String? applicantRole;
+  String propertyType = 'آپارتمان';
+  String parkingStatus = '', elevatorStatus = '', storageStatus = '';
   String category = 'خرید';
+  LatLng? selectedLocation;
   bool sending = false;
+
   bool get isRental => category == 'رهن و اجاره';
+  bool get isApartment => propertyType == 'آپارتمان';
+  List<String> get facilityOptions => applicantRole == 'مستاجر'
+      ? const ['الزامی', 'فرقی ندارد']
+      : const ['دارد', 'ندارد'];
 
   @override
   void dispose() {
-    for (final c in [name, phone, budget, area, details, deposit, rent, floor]) { c.dispose(); }
+    for (final c in [name, phone, budget, area, details, deposit, rent, floor]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
   num? readNumber(TextEditingController c) {
     final value = normalizeDigits(c.text).replaceAll('٬', '').replaceAll(',', '').trim();
     return value.isEmpty ? null : parseNumber(value);
+  }
+
+  void changeApplicantRole(String? value) {
+    if (value == null) return;
+    setState(() {
+      applicantRole = value;
+      parkingStatus = '';
+      elevatorStatus = '';
+      storageStatus = '';
+    });
+  }
+
+  void changePropertyType(String? value) {
+    if (value == null) return;
+    setState(() {
+      propertyType = value;
+      if (value != 'آپارتمان') {
+        floor.clear();
+        elevatorStatus = '';
+      }
+    });
+  }
+
+  Future<void> chooseLocation() async {
+    final initial = selectedLocation ?? nahavandMapCenter;
+    final selected = await showDialog<LatLng>(
+      context: context,
+      builder: (_) => MapLocationPickerDialog(initialLocation: initial),
+    );
+    if (selected != null && mounted) {
+      setState(() => selectedLocation = selected);
+    }
   }
 
   Future<void> submit() async {
@@ -3764,25 +4353,37 @@ class _PropertyRequestPageState extends State<PropertyRequestPage> {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('شماره تماس معتبر وارد کنید.')));
       return;
     }
+    if (applicantRole == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('ابتدا مشخص کنید مالک هستید یا مستاجر.')));
+      return;
+    }
+    if (parkingStatus.isEmpty || storageStatus.isEmpty || (isApartment && elevatorStatus.isEmpty)) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('لطفاً وضعیت پارکینگ، انباری و در صورت انتخاب آپارتمان آسانسور را مشخص کنید.')));
+      return;
+    }
     if (isRental && readNumber(deposit) == null && readNumber(rent) == null) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('مبلغ رهن یا اجاره را وارد کنید.')));
       return;
     }
+
     setState(() => sending = true);
     try {
       await Supabase.instance.client.from('property_requests').insert({
         'customer_name': name.text.trim(),
         'phone': normalizeDigits(phone.text.trim()),
+        'applicant_role': applicantRole,
         'request_type': category,
         'budget': isRental ? null : readNumber(budget),
         'area': readNumber(area),
         'property_type': propertyType,
         'deposit_amount': isRental ? readNumber(deposit) : null,
         'monthly_rent': isRental ? readNumber(rent) : null,
-        'floor_number': int.tryParse(normalizeDigits(floor.text.trim())),
+        'floor_number': isApartment ? int.tryParse(normalizeDigits(floor.text.trim())) : null,
         'parking_status': parkingStatus,
-        'elevator_status': elevatorStatus,
+        'elevator_status': isApartment ? elevatorStatus : null,
         'storage_status': storageStatus,
+        'latitude': selectedLocation?.latitude,
+        'longitude': selectedLocation?.longitude,
         'details': details.text.trim(),
         'status': 'جدید',
       });
@@ -3796,12 +4397,12 @@ class _PropertyRequestPageState extends State<PropertyRequestPage> {
     }
   }
 
-  Widget dropdown(String label, String value, List<String> options, ValueChanged<String?> onChanged) =>
+  Widget dropdown(String label, String? value, List<String> options, ValueChanged<String?> onChanged) =>
       DropdownButtonFormField<String>(
-        initialValue: value,
+        initialValue: value == null || value.isEmpty ? null : value,
         decoration: InputDecoration(labelText: label),
         items: options.map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
-        onChanged: onChanged,
+        onChanged: sending ? null : onChanged,
       );
 
   Widget field(
@@ -3831,11 +4432,9 @@ class _PropertyRequestPageState extends State<PropertyRequestPage> {
       body: ListView(padding: const EdgeInsets.all(16), children: [
         const Text('مشخصات و شرایط ملک موردنظر را وارد کنید تا کارشناسان املاک عسگری با شما تماس بگیرند.', style: TextStyle(height: 1.7)),
         const SizedBox(height: 14),
-        field(
-          name,
-          'نام و نام خانوادگی',
-          keyboardType: TextInputType.text,
-        ),
+        dropdown('ابتدا مشخص کنید', applicantRole, const ['مالک', 'مستاجر'], changeApplicantRole),
+        const SizedBox(height: 10),
+        field(name, 'نام و نام خانوادگی', keyboardType: TextInputType.text),
         const SizedBox(height: 10),
         TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'شماره تماس')),
         const SizedBox(height: 10),
@@ -3850,15 +4449,37 @@ class _PropertyRequestPageState extends State<PropertyRequestPage> {
         const SizedBox(height: 10),
         field(area, 'متراژ موردنظر (مترمربع)', decimal: true),
         const SizedBox(height: 10),
-        dropdown('نوع ملک', propertyType, const ['ویلایی', 'آپارتمان', 'زمین', 'باغ'], (v) { if (v != null) setState(() => propertyType = v); }),
-        const SizedBox(height: 10),
-        field(floor, 'طبقه (اختیاری)'),
-        const SizedBox(height: 10),
-        dropdown('پارکینگ', parkingStatus, const ['فرقی ندارد', 'دارد', 'ندارد'], (v) { if (v != null) setState(() => parkingStatus = v); }),
-        const SizedBox(height: 10),
-        dropdown('آسانسور', elevatorStatus, const ['فرقی ندارد', 'دارد', 'ندارد'], (v) { if (v != null) setState(() => elevatorStatus = v); }),
-        const SizedBox(height: 10),
-        dropdown('انباری', storageStatus, const ['فرقی ندارد', 'دارد', 'ندارد'], (v) { if (v != null) setState(() => storageStatus = v); }),
+        dropdown('نوع ملک', propertyType, const ['ویلایی', 'آپارتمان', 'زمین', 'باغ', 'مغازه تجاری'], changePropertyType),
+        if (isApartment) ...[
+          const SizedBox(height: 10),
+          field(floor, 'طبقه (اختیاری)'),
+        ],
+        if (applicantRole != null) ...[
+          const SizedBox(height: 10),
+          dropdown('پارکینگ', parkingStatus, facilityOptions, (v) { if (v != null) setState(() => parkingStatus = v); }),
+          const SizedBox(height: 10),
+          if (isApartment) ...[
+            dropdown('آسانسور', elevatorStatus, facilityOptions, (v) { if (v != null) setState(() => elevatorStatus = v); }),
+            const SizedBox(height: 10),
+          ],
+          dropdown('انباری', storageStatus, facilityOptions, (v) { if (v != null) setState(() => storageStatus = v); }),
+        ],
+        const SizedBox(height: 12),
+        const Text('ثبت روی نقشه', style: TextStyle(fontWeight: FontWeight.bold)),
+        const SizedBox(height: 6),
+        OutlinedButton.icon(
+          onPressed: sending ? null : chooseLocation,
+          icon: const Icon(Icons.map_outlined),
+          label: Text(selectedLocation == null ? 'انتخاب موقعیت ملک روی نقشه' : 'تغییر موقعیت ثبت‌شده روی نقشه'),
+        ),
+        if (selectedLocation != null)
+          Row(children: [
+            Expanded(child: Text(
+              'موقعیت انتخاب‌شده: ${selectedLocation!.latitude.toStringAsFixed(5)}, ${selectedLocation!.longitude.toStringAsFixed(5)}',
+              style: const TextStyle(fontSize: 11, color: Colors.grey),
+            )),
+            TextButton(onPressed: sending ? null : () => setState(() => selectedLocation = null), child: const Text('حذف')),
+          ]),
         const SizedBox(height: 10),
         field(details, 'توضیحات و امکانات دلخواه (اختیاری)', maxLines: 4),
         const SizedBox(height: 18),
@@ -3957,6 +4578,7 @@ class _PropertyRequestsAdminPageState extends State<PropertyRequestsAdminPage> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [Expanded(child: Text((x['customer_name'] ?? 'بدون نام').toString(), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16))), Chip(label: Text(status), visualDensity: VisualDensity.compact)]),
         Text('نوع درخواست: ${x['request_type'] ?? '-'}'),
+        if (x['applicant_role'] != null) Text('وضعیت متقاضی: ${x['applicant_role']}'),
         Text('تماس: ${x['phone'] ?? '-'}'),
         if (x['property_type'] != null) Text('نوع ملک: ${x['property_type']}'),
         if (x['budget'] != null) Text('بودجه/قیمت: ${formatMoney(x['budget'].toString())} تومان'),
@@ -3966,6 +4588,12 @@ class _PropertyRequestsAdminPageState extends State<PropertyRequestsAdminPage> {
         if (x['floor_number'] != null) Text('طبقه: ${x['floor_number']}'),
         Text('پارکینگ: ${x['parking_status'] ?? 'نامشخص'} | آسانسور: ${x['elevator_status'] ?? 'نامشخص'} | انباری: ${x['storage_status'] ?? 'نامشخص'}'),
         if ((x['details'] ?? '').toString().trim().isNotEmpty) Text('توضیحات: ${x['details']}'),
+        if (x['latitude'] != null && x['longitude'] != null)
+          Align(alignment: Alignment.centerRight, child: TextButton.icon(
+            onPressed: () => launchUrl(Uri.parse('https://www.google.com/maps/search/?api=1&query=${x['latitude']},${x['longitude']}'), mode: LaunchMode.externalApplication),
+            icon: const Icon(Icons.map_outlined),
+            label: const Text('مشاهده موقعیت ثبت‌شده روی نقشه'),
+          )),
         const SizedBox(height: 8),
         Row(children: [
           const Text('وضعیت:'),
