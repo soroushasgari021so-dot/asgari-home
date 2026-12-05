@@ -1,9 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
+import 'dart:typed_data';
 
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:flutter/services.dart';
@@ -58,7 +59,9 @@ String formatJalaliDateText(String value) {
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  if (!kIsWeb) {
+    await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  }
 
   final preferences = await SharedPreferences.getInstance();
   final initialThemeMode = parseThemeMode(preferences.getString(themePreferenceKey));
@@ -2422,11 +2425,25 @@ enabled: enabled,
                   final file = entry.value;
 
                   return imagePreview(
-                    Image.file(
-                      File(file.path),
-                      width: 105,
-                      height: 105,
-                      fit: BoxFit.cover,
+                    FutureBuilder<Uint8List>(
+                      future: file.readAsBytes(),
+                      builder: (context, snapshot) {
+                        if (!snapshot.hasData) {
+                          return Container(
+                            width: 105,
+                            height: 105,
+                            color: Colors.grey.shade200,
+                            alignment: Alignment.center,
+                            child: const CircularProgressIndicator(strokeWidth: 2),
+                          );
+                        }
+                        return Image.memory(
+                          snapshot.data!,
+                          width: 105,
+                          height: 105,
+                          fit: BoxFit.cover,
+                        );
+                      },
                     ),
                     () {
                       setState(() {
@@ -3927,33 +3944,25 @@ class _CustomerHomeContentState extends State<CustomerHomeContent> {
   }
 
   Future<void> checkForAppUpdate() async {
-    final httpClient = HttpClient();
-
     try {
       // Read the installed version from Android package metadata. This stays
       // in sync with the version in pubspec.yaml for every future release.
       final packageInfo = await PackageInfo.fromPlatform();
       final installedVersion = packageInfo.version.trim();
       if (installedVersion.isEmpty) return;
-      final request = await httpClient
-          .getUrl(Uri.parse(
-              'https://api.github.com/repos/soroushasgari021so-dot/asgari-home/releases/latest'))
-          .timeout(const Duration(seconds: 15));
-
-      request.headers.set('User-Agent', 'ASGARI-HOME');
-      request.headers.set('Accept', 'application/vnd.github+json');
-
-      final response =
-          await request.close().timeout(const Duration(seconds: 15));
+      final response = await http.get(
+        Uri.parse('https://api.github.com/repos/soroushasgari021so-dot/asgari-home/releases/latest'),
+        headers: const {
+          'User-Agent': 'ASGARI-HOME',
+          'Accept': 'application/vnd.github+json',
+        },
+      ).timeout(const Duration(seconds: 15));
 
 if (response.statusCode != 200) {
   debugPrint('UPDATE CHECK HTTP ERROR: ${response.statusCode}');
   return;
 }
-      final responseBody = await response
-          .transform(utf8.decoder)
-          .join()
-          .timeout(const Duration(seconds: 15));
+      final responseBody = response.body;
 
       final release = jsonDecode(responseBody);
 
@@ -4026,8 +4035,6 @@ if (response.statusCode != 200) {
 } catch (e) {
   debugPrint('UPDATE CHECK FAILED: $e');
       // در صورت قطع اینترنت یا خطا، برنامه بدون مشکل اجرا می‌شود.
-    } finally {
-      httpClient.close(force: true);
     }
   }
   void openPage(Widget page) {
