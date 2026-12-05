@@ -9,7 +9,7 @@ import './styles.css';
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 const supabase = supabaseUrl && supabaseKey ? createClient(supabaseUrl, supabaseKey) : null;
-const apkUrl = 'https://github.com/soroushasgari021so-dot/asgari-home/releases/latest';
+const apkUrl = 'https://github.com/soroushasgari021so-dot/asgari-home/releases/download/v0.1.5/app-release.apk';
 const officeAddress = 'شهرک شهید حیدری، خیابان رضوان ۹، جنب کوچه محمد مراد کیانی';
 
 function money(value) {
