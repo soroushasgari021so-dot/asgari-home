@@ -1,0 +1,337 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import { createClient } from '@supabase/supabase-js';
+import { ArrowLeft, ArrowUpLeft, Building2, Download, Home, MapPin, Menu, Search, ShieldCheck, X } from 'lucide-react';
+import { CircleMarker, MapContainer, Popup, TileLayer, useMapEvents } from 'react-leaflet';
+import 'leaflet/dist/leaflet.css';
+import './styles.css';
+
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+const supabase = supabaseUrl && supabaseKey ? createClient(supabaseUrl, supabaseKey) : null;
+const apkUrl = 'https://github.com/soroushasgari021so-dot/asgari-home/releases/latest/download/app-release.apk';
+const officeAddress = 'شهرک شهید حیدری، خیابان رضوان ۹، جنب کوچه محمد مراد کیانی';
+
+function money(value) {
+  if (value === null || value === undefined || value === '') return '';
+  return new Intl.NumberFormat('fa-IR').format(Number(value));
+}
+
+function normalizeDigits(value) {
+  const persian = '۰۱۲۳۴۵۶۷۸۹';
+  const arabic = '٠١٢٣٤٥٦٧٨٩';
+  return String(value ?? '')
+    .replace(/[۰-۹]/g, digit => String(persian.indexOf(digit)))
+    .replace(/[٠-٩]/g, digit => String(arabic.indexOf(digit)));
+}
+
+function ListingCard({ item, onOpen }) {
+  const image = Array.isArray(item.image_urls) ? item.image_urls[0] : '';
+  const category = item.category || item.deal_type || '';
+  const area = item.area ?? item.area_m2;
+  const price = item.display_price || (category === 'فروش'
+    ? (item.sale_price || item.price ? money(item.sale_price ?? item.price) + ' تومان' : 'قیمت توافقی')
+    : `رهن ${item.deposit_amount || item.mortgage ? money(item.deposit_amount ?? item.mortgage) + ' تومان' : 'توافقی'} · اجاره ${item.monthly_rent ? money(item.monthly_rent) + ' تومان' : 'توافقی'}`);
+  return <article className="listing-card">
+    <div className="listing-photo">
+      {image ? <img src={image} alt={item.title || 'تصویر ملک'} loading="lazy" /> : <div className="photo-placeholder"><Building2 size={42}/><span>تصویر ملک</span></div>}
+      <span className="deal-tag">{category || 'ملک'}</span>
+    </div>
+    <div className="listing-content">
+      <h3>{item.title || 'فایل ملکی املاک عسگری'}</h3>
+      <p className="listing-location"><MapPin size={15}/>{item.neighborhood || 'نهاوند'}</p>
+      <div className="listing-specs">
+        {area && <span>{money(area)} متر</span>}
+        {item.bedrooms && <span>{money(item.bedrooms)} خواب</span>}
+        {item.property_type && <span>{item.property_type}</span>}
+      </div>
+      <div className="listing-bottom"><strong>{price}</strong><span>کد فایل: {item.file_code || '—'}</span></div>
+      <button type="button" className="listing-details-button" onClick={() => onOpen(item)}>مشاهده جزئیات <ArrowLeft size={15}/></button>
+    </div>
+  </article>;
+}
+
+
+function ListingDetails({ item, onClose }) {
+  if (!item) return null;
+  const image = Array.isArray(item.image_urls) ? item.image_urls[0] : '';
+  const category = item.category || item.deal_type || 'ملک';
+  const area = item.area ?? item.area_m2;
+  const price = item.display_price || (category === 'فروش'
+    ? (item.sale_price || item.price ? money(item.sale_price ?? item.price) + ' تومان' : 'قیمت توافقی')
+    : `رهن ${item.deposit_amount || item.mortgage ? money(item.deposit_amount ?? item.mortgage) + ' تومان' : 'توافقی'} · اجاره ${item.monthly_rent ? money(item.monthly_rent) + ' تومان' : 'توافقی'}`);
+  return <div className="modal-backdrop" onMouseDown={event => event.target === event.currentTarget && onClose()}>
+    <section className="listing-details-modal" role="dialog" aria-modal="true" aria-label="جزئیات ملک">
+      <button className="icon-button close-button" onClick={onClose} aria-label="بستن"><X/></button>
+      {image ? <img className="details-image" src={image} alt={item.title || 'تصویر ملک'} /> : <div className="details-image details-image-placeholder"><Building2 size={42}/><span>تصویر ملک</span></div>}
+      <div className="details-body">
+        <span className="deal-tag details-tag">{category}</span>
+        <h2>{item.title || 'فایل ملکی املاک عسگری'}</h2>
+        <p className="listing-location"><MapPin size={15}/>{item.neighborhood || 'نهاوند'}</p>
+        <strong className="details-price">{price}</strong>
+        <div className="details-specs">
+          {area != null && <span>متراژ: {money(area)} متر</span>}
+          {item.bedrooms != null && <span>تعداد خواب: {money(item.bedrooms)}</span>}
+          {item.property_type && <span>نوع ملک: {item.property_type}</span>}
+          {item.floor_number != null && <span>طبقه: {money(item.floor_number)}</span>}
+          {item.parking_type && <span>پارکینگ: {item.parking_type}</span>}
+          {item.storage_status && <span>انباری: {item.storage_status}</span>}
+          {item.elevator_status && <span>آسانسور: {item.elevator_status}</span>}
+          <span>کد فایل: {item.file_code || '—'}</span>
+        </div>
+        {item.description && <div className="details-description"><h3>توضیحات ملک</h3><p>{item.description}</p></div>}
+        <p className="details-privacy"><ShieldCheck size={16}/> موقعیت و نشانی دقیق ملک برای حفظ حریم خصوصی نمایش داده نمی‌شود.</p>
+        <a className="button button-primary full" href="https://t.me/amlak_asgari" target="_blank" rel="noreferrer">دریافت اطلاعات بیشتر از املاک عسگری <ArrowLeft size={16}/></a>
+      </div>
+    </section>
+  </div>;
+}
+
+function PublicListingsMap({ listings }) {
+  const mapped = listings.filter(item => item.public_latitude != null && item.public_longitude != null && Number.isFinite(Number(item.public_latitude)) && Number.isFinite(Number(item.public_longitude)));
+  return <section className="map-section" id="map">
+    <div className="section-heading"><div><span className="eyebrow">موقعیت تقریبی فایل‌ها</span><h2>ملک‌ها را روی نقشه ببین</h2><p>موقعیت‌ها تقریبی هستند و نشانی دقیق ملک نمایش داده نمی‌شود.</p></div></div>
+    <div className="public-map">
+      <MapContainer center={[34.19, 48.37]} zoom={13} scrollWheelZoom={false}>
+        <TileLayer attribution='&copy; OpenStreetMap contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+        {mapped.map(item => <CircleMarker key={item.id} center={[Number(item.public_latitude), Number(item.public_longitude)]} radius={8} pathOptions={{ color: '#9f7d2d', fillColor: '#c7a34b', fillOpacity: 0.85 }}>
+          <Popup><b>{item.title || 'فایل ملکی'}</b><br/>{item.neighborhood || 'نهاوند'}<br/>{item.display_price || 'برای اطلاع از قیمت تماس بگیرید'}</Popup>
+        </CircleMarker>)}
+      </MapContainer>
+      {!mapped.length && <div className="map-empty">برای فایل‌های منتشرشده موقعیت تقریبی ثبت نشده است.</div>}
+    </div>
+  </section>;
+}
+
+
+function RequestMapClick({ onSelect }) {
+  useMapEvents({
+    click(event) {
+      onSelect([event.latlng.lat, event.latlng.lng]);
+    }
+  });
+  return null;
+}
+
+function RequestForm({ onClose }) {
+  const [form, setForm] = useState({
+    customer_name: '', phone: '', applicant_role: '', request_type: 'خرید',
+    property_type: 'آپارتمان', budget: '', area: '', deposit_amount: '',
+    monthly_rent: '', floor_number: '', parking_status: '',
+    elevator_status: '', storage_status: '', details: ''
+  });
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const [selectedLocation, setSelectedLocation] = useState(null);
+  const isApartment = form.property_type === 'آپارتمان';
+  const isRental = form.request_type === 'رهن و اجاره';
+  const facilityOptions = form.applicant_role === 'مستاجر'
+    ? ['الزامی', 'فرقی ندارد'] : ['دارد', 'ندارد'];
+  const update = (key) => (event) => setForm(old => ({
+    ...old,
+    [key]: event.target.value,
+    ...(key === 'applicant_role' ? { parking_status: '', elevator_status: '', storage_status: '' } : {}),
+    ...(key === 'property_type' && event.target.value !== 'آپارتمان' ? { floor_number: '', elevator_status: '' } : {})
+  }));
+  async function submit(event) {
+    event.preventDefault();
+    if (!supabase) { setMessage('اتصال وب‌سایت به سامانه هنوز تنظیم نشده است.'); return; }
+    if (!form.applicant_role || !form.parking_status || !form.storage_status || (isApartment && !form.elevator_status)) {
+      setMessage('لطفاً مالک یا مستأجر بودن و وضعیت امکانات ملک را مشخص کنید.'); return;
+    }
+    if (isRental && !form.deposit_amount.trim() && !form.monthly_rent.trim()) {
+      setMessage('برای درخواست رهن و اجاره، مبلغ رهن یا اجاره را وارد کنید.'); return;
+    }
+    setBusy(true); setMessage('');
+    const numberOrNull = value => value.trim() ? Number(normalizeDigits(value).replace(/[٬,]/g, '')) : null;
+    try {
+      const { error } = await supabase.from('property_requests').insert({
+        customer_name: form.customer_name.trim(),
+        phone: normalizeDigits(form.phone.trim()),
+        applicant_role: form.applicant_role,
+        request_type: form.request_type,
+        budget: isRental ? null : numberOrNull(form.budget),
+        area: numberOrNull(form.area),
+        property_type: form.property_type,
+        deposit_amount: isRental ? numberOrNull(form.deposit_amount) : null,
+        monthly_rent: isRental ? numberOrNull(form.monthly_rent) : null,
+        floor_number: isApartment ? numberOrNull(form.floor_number) : null,
+        parking_status: form.parking_status,
+        elevator_status: isApartment ? form.elevator_status : null,
+        storage_status: form.storage_status,
+        latitude: selectedLocation?.[0] ?? null,
+        longitude: selectedLocation?.[1] ?? null,
+        details: form.details.trim(),
+        status: 'جدید'
+      });
+      if (error) throw error;
+      setMessage('درخواست شما با موفقیت ثبت شد. کارشناسان املاک عسگری با شما تماس می‌گیرند.');
+      setSelectedLocation(null);
+      setForm({
+        customer_name: '', phone: '', applicant_role: '', request_type: 'خرید',
+        property_type: 'آپارتمان', budget: '', area: '', deposit_amount: '',
+        monthly_rent: '', floor_number: '', parking_status: '',
+        elevator_status: '', storage_status: '', details: ''
+      });
+    } catch (error) {
+      setMessage('ثبت درخواست انجام نشد. لطفاً اطلاعات را بررسی و دوباره تلاش کنید.');
+    } finally { setBusy(false); }
+  }
+  const input = (label, key, props = {}) => <label>{label}<input value={form[key]} onChange={update(key)} {...props}/></label>;
+  const select = (label, key, options) => <label>{label}<select value={form[key]} onChange={update(key)}><option value="">انتخاب کنید</option>{options.map(x => <option key={x} value={x}>{x}</option>)}</select></label>;
+  return <div className="modal-backdrop" onMouseDown={e => e.target === e.currentTarget && onClose()}>
+    <section className="request-modal">
+      <button className="icon-button close-button" onClick={onClose} aria-label="بستن"><X/></button>
+      <span className="eyebrow">درخواست مشتری</span><h2>ملک موردنظرت را پیدا می‌کنیم</h2>
+      <p>اطلاعات تماس و مشخصات اولیه را وارد کن تا با تو هماهنگ کنیم.</p>
+      <form onSubmit={submit} className="request-form">
+        {input('نام و نام خانوادگی', 'customer_name', { required: true, placeholder: 'نام شما' })}
+        {input('شماره همراه', 'phone', { required: true, inputMode: 'tel', minLength: 10, placeholder: '09xxxxxxxxx' })}
+        <div className="form-grid">
+          {select('وضعیت متقاضی', 'applicant_role', ['مالک', 'مستاجر'])}
+          {select('نوع درخواست', 'request_type', ['خرید', 'رهن و اجاره'])}
+          {select('نوع ملک', 'property_type', ['آپارتمان', 'خانه', 'زمین', 'مغازه تجاری', 'باغ', 'سایر'])}
+          {input('متراژ (متر)', 'area', { type: 'number', min: 1 })}
+          {isApartment && input('طبقه', 'floor_number', { type: 'number', min: 0 })}
+          {isRental
+            ? <>{input('مبلغ رهن (تومان)', 'deposit_amount', { type: 'number', min: 0 })}{input('اجاره ماهانه (تومان)', 'monthly_rent', { type: 'number', min: 0 })}</>
+            : input('بودجه (تومان)', 'budget', { type: 'number', min: 0 })}
+          {select('پارکینگ', 'parking_status', facilityOptions)}
+          {isApartment && select('آسانسور', 'elevator_status', facilityOptions)}
+          {select('انباری', 'storage_status', facilityOptions)}
+        </div>
+        <label>موقعیت ملک روی نقشه <span className="map-private-note">(اختیاری؛ فقط برای بررسی مدیریت ثبت می‌شود)</span></label>
+        <div className="request-location-map">
+          <MapContainer center={selectedLocation || [34.1885, 48.3764]} zoom={13} scrollWheelZoom={false}>
+            <TileLayer attribution='&copy; OpenStreetMap contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+            <RequestMapClick onSelect={setSelectedLocation}/>
+            {selectedLocation && <CircleMarker center={selectedLocation} radius={9} pathOptions={{ color: '#9f7d2d', fillColor: '#c7a34b', fillOpacity: 0.9 }}/>}
+          </MapContainer>
+        </div>
+        {selectedLocation && <button type="button" className="clear-location" onClick={() => setSelectedLocation(null)}>حذف موقعیت انتخاب‌شده</button>}
+        <label>توضیحات<textarea rows="3" value={form.details} onChange={update('details')} placeholder="محله یا توضیحات تکمیلی (اختیاری)"/></label>
+        <button className="button button-primary full" disabled={busy}>{busy ? 'در حال ثبت…' : 'ثبت درخواست'}<ArrowLeft size={17}/></button>
+        {message && <div className="form-message" role="status">{message}</div>}
+      </form>
+    </section>
+  </div>;
+}
+
+function App() {
+  const [listings, setListings] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [query, setQuery] = useState('');
+  const [category, setCategory] = useState('همه');
+  const [propertyType, setPropertyType] = useState('همه');
+  const [neighborhood, setNeighborhood] = useState('همه');
+  const [minArea, setMinArea] = useState('');
+  const [maxArea, setMaxArea] = useState('');
+  const [minPrice, setMinPrice] = useState('');
+  const [maxPrice, setMaxPrice] = useState('');
+  const [showRequest, setShowRequest] = useState(false);
+  const [mobileMenu, setMobileMenu] = useState(false);
+  const [selectedListing, setSelectedListing] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      if (!supabase) { setError('اتصال به پایگاه داده هنوز پیکربندی نشده است.'); setLoading(false); return; }
+      try {
+        // Explicit public fields only: never request exact coordinates, full address, or owner identifiers.
+        const publicFields = 'id,title,property_type,deal_type,area_m2,bedrooms,price,mortgage,monthly_rent,description,is_published,created_at,floor_number,deposit_amount,sale_price,area,category,neighborhood,display_price,image_urls,parking_type,storage_status,document_status,elevator_status,view_count,file_code,public_latitude,public_longitude';
+        const { data, error } = await supabase.from('public_listings').select(publicFields).eq('is_published', true).order('created_at', { ascending: false }).limit(60);
+        if (error) throw error;
+        if (active) setListings(data || []);
+      } catch (e) { if (active) setError('دریافت فایل‌های ملکی با مشکل روبه‌رو شد.'); }
+      finally { if (active) setLoading(false); }
+    }
+    load();
+    return () => { active = false; };
+  }, []);
+
+  const propertyTypes = useMemo(() => [...new Set(listings.map(item => item.property_type).filter(Boolean))].sort(), [listings]);
+  const neighborhoods = useMemo(() => [...new Set(listings.map(item => item.neighborhood).filter(Boolean))].sort(), [listings]);
+  const toNumber = value => {
+    const normalized = normalizeDigits(String(value ?? '')).replace(/[٬,\s]/g, '');
+    const parsed = Number(normalized);
+    return Number.isFinite(parsed) ? parsed : null;
+  };
+  const filtered = useMemo(() => listings.filter(item => {
+    const text = `${item.title || ''} ${item.neighborhood || ''} ${item.property_type || ''}`;
+    const matchesText = text.toLocaleLowerCase('fa').includes(query.trim().toLocaleLowerCase('fa'));
+    const itemCategory = item.category || item.deal_type || '';
+    const areaValue = toNumber(item.area ?? item.area_m2);
+    const priceValue = toNumber(itemCategory === 'فروش'
+      ? (item.sale_price ?? item.price)
+      : (item.monthly_rent ?? item.deposit_amount ?? item.mortgage));
+    return matchesText
+      && (category === 'همه' || itemCategory === category)
+      && (propertyType === 'همه' || item.property_type === propertyType)
+      && (neighborhood === 'همه' || item.neighborhood === neighborhood)
+      && (!minArea || (areaValue !== null && areaValue >= Number(minArea)))
+      && (!maxArea || (areaValue !== null && areaValue <= Number(maxArea)))
+      && (!minPrice || (priceValue !== null && priceValue >= Number(minPrice)))
+      && (!maxPrice || (priceValue !== null && priceValue <= Number(maxPrice)));
+  }), [listings, query, category, propertyType, neighborhood, minArea, maxArea, minPrice, maxPrice]);
+
+  return <>
+    <header className="site-header">
+      <a className="brand" href="#home" aria-label="ASGARI HOME"><span className="brand-mark">A</span><span><b>ASGARI HOME</b><small>املاک عسگری نهاوند</small></span></a>
+      <nav className={mobileMenu ? 'nav-links open' : 'nav-links'}>
+        <a href="#listings" onClick={() => setMobileMenu(false)}>فایل‌های ملکی</a><a href="#about" onClick={() => setMobileMenu(false)}>درباره ما</a><a href="#contact" onClick={() => setMobileMenu(false)}>ارتباط با ما</a>
+      </nav>
+      <div className="header-actions"><a className="button button-outline desktop-download" href={apkUrl} target="_blank" rel="noreferrer"><Download size={16}/> دریافت اپلیکیشن</a><button className="icon-button mobile-menu" onClick={() => setMobileMenu(!mobileMenu)} aria-label="منو">{mobileMenu ? <X/> : <Menu/>}</button></div>
+    </header>
+
+    <main id="home">
+      <section className="hero">
+        <div className="hero-copy"><span className="eyebrow"><span className="eyebrow-dot"/> همراه مطمئن شما در بازار ملک نهاوند</span>
+          <h1>خانه بعدی‌ات،<br/><em>از اینجا</em> شروع می‌شود.</h1>
+          <p>فایل‌های منتخب خرید، فروش، رهن و اجاره را در املاک عسگری ببین و با اطمینان برای انتخابت قدم بردار.</p>
+          <div className="hero-actions"><a href="#listings" className="button button-primary">مشاهده فایل‌ها <ArrowLeft size={18}/></a><button className="button button-light" onClick={() => setShowRequest(true)}>ثبت درخواست ملک</button></div>
+          <div className="hero-trust"><ShieldCheck size={17}/> همراهی و مشاوره املاک عسگری نهاوند</div>
+        </div>
+        <div className="hero-visual"><div className="hero-image"></div><div className="floating-note"><span className="note-icon"><Home size={18}/></span><span><b>انتخاب آگاهانه ملک</b><small>با همراهی کارشناسان املاک عسگری</small></span></div><div className="gold-orbit"></div></div>
+      </section>
+
+      <section className="search-panel" aria-label="جستجوی ملک">
+        <div className="search-title"><Search size={20}/><b>دنبال چه ملکی هستی؟</b></div>
+        <div className="search-controls">
+          <div className="search-input"><Search size={18}/><input value={query} onChange={e => setQuery(e.target.value)} placeholder="جستجو بر اساس عنوان یا محله…"/></div>
+          <div className="category-tabs">{['همه','فروش','رهن و اجاره'].map(x => <button key={x} className={category === x ? 'active' : ''} onClick={() => setCategory(x)}>{x}</button>)}</div>
+        </div>
+        <div className="advanced-filters">
+          <label>نوع ملک<select value={propertyType} onChange={e => setPropertyType(e.target.value)}><option value="همه">همه انواع</option>{propertyTypes.map(value => <option key={value} value={value}>{value}</option>)}</select></label>
+          <label>محله<select value={neighborhood} onChange={e => setNeighborhood(e.target.value)}><option value="همه">همه محله‌ها</option>{neighborhoods.map(value => <option key={value} value={value}>{value}</option>)}</select></label>
+          <label>حداقل متراژ<input type="number" min="0" inputMode="numeric" value={minArea} onChange={e => setMinArea(e.target.value)} placeholder="مثلاً ۸۰"/></label>
+          <label>حداکثر متراژ<input type="number" min="0" inputMode="numeric" value={maxArea} onChange={e => setMaxArea(e.target.value)} placeholder="مثلاً ۱۵۰"/></label>
+          <label>حداقل مبلغ (تومان)<input type="number" min="0" inputMode="numeric" value={minPrice} onChange={e => setMinPrice(e.target.value)} placeholder="حداقل"/></label>
+          <label>حداکثر مبلغ (تومان)<input type="number" min="0" inputMode="numeric" value={maxPrice} onChange={e => setMaxPrice(e.target.value)} placeholder="حداکثر"/></label>
+          <button type="button" className="clear-filters" onClick={() => {setQuery('');setCategory('همه');setPropertyType('همه');setNeighborhood('همه');setMinArea('');setMaxArea('');setMinPrice('');setMaxPrice('');}}>پاک‌کردن فیلترها</button>
+        </div>
+        <p className="filter-hint">در آگهی‌های فروش، مبلغ فروش و در رهن و اجاره، اجاره ماهانه مبنای فیلتر مبلغ است.</p>
+      </section>
+
+      <section className="listings-section" id="listings"><div className="section-heading"><div><span className="eyebrow">فایل‌های املاک عسگری</span><h2>فرصت‌های ملکی منتخب</h2><p>فایل‌های منتشرشده را بررسی کن و برای اطلاعات بیشتر با ما در ارتباط باش.</p></div><span className="result-count">{loading ? '…' : `${money(filtered.length)} فایل`}</span></div>
+        {loading ? <div className="empty-state">در حال دریافت فایل‌های ملکی…</div> : error ? <div className="empty-state">{error}</div> : filtered.length ? <div className="listing-grid">{filtered.map(item => <ListingCard key={item.id} item={item} onOpen={setSelectedListing}/>)}</div> : <div className="empty-state"><Building2 size={32}/><b>فایلی مطابق جستجوی شما پیدا نشد</b><span>عبارت دیگری جستجو کنید یا درخواست ملک ثبت کنید.</span><button className="button button-primary" onClick={() => setShowRequest(true)}>ثبت درخواست ملک</button></div>}
+      </section>
+
+      {!loading && !error && <PublicListingsMap listings={filtered}/>}
+
+      <section className="app-promo"><div className="promo-icon"><Download size={27}/></div><div><span className="eyebrow">همیشه همراه شما</span><h2>ASGARI HOME را روی گوشی داشته باش</h2><p>نسخه اندروید را دریافت کن یا همین نسخه وب را به صفحه اصلی گوشی اضافه کن.</p></div><a className="button button-primary" href={apkUrl} target="_blank" rel="noreferrer">دریافت اپلیکیشن <ArrowUpLeft size={17}/></a></section>
+
+      <section className="about-section" id="about"><div className="about-symbol">A</div><div><span className="eyebrow">درباره املاک عسگری</span><h2>انتخاب ملک، با شناخت و اعتماد</h2><p>املاک عسگری نهاوند در مسیر خرید، فروش، رهن و اجاره همراه شماست. برای بررسی فایل‌ها و دریافت مشاوره با ما در تماس باشید.</p></div><div className="about-contact"><b>{officeAddress}</b><a href="https://t.me/amlak_asgari" target="_blank" rel="noreferrer">کانال تلگرام املاک عسگری <ArrowLeft size={15}/></a></div></section>
+    </main>
+
+    <footer id="contact"><div className="footer-brand"><b>ASGARI HOME</b><span>املاک عسگری نهاوند</span></div><p>خرید، فروش، رهن و اجاره ملک با همراهی املاک عسگری</p><a href="https://t.me/amlak_asgari" target="_blank" rel="noreferrer">ارتباط از طریق تلگرام</a><small>© {new Date().getFullYear()} ASGARI HOME. تمامی حقوق محفوظ است.</small></footer>
+    {showRequest && <RequestForm onClose={() => setShowRequest(false)}/>}
+    {selectedListing && <ListingDetails item={selectedListing} onClose={() => setSelectedListing(null)}/>}
+  </>;
+}
+
+createRoot(document.getElementById('root')).render(<App/>);
+
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  window.addEventListener('load', () => navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`, { scope: import.meta.env.BASE_URL }).catch(() => {}));
+}
