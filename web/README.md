@@ -17,7 +17,7 @@
 
 Build:
 ```sh
-npm ci
+npm install
 npm run build
 ```
 خروجی در `dist/` ساخته می‌شود. در Cloudflare Pages، مسیر ریشه پروژه `web`، دستور build برابر `npm run build` و پوشه خروجی `dist` است.
