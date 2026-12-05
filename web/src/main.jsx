@@ -9,7 +9,7 @@ import './styles.css';
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 const supabase = supabaseUrl && supabaseKey ? createClient(supabaseUrl, supabaseKey) : null;
-const apkUrl = 'https://github.com/soroushasgari021so-dot/asgari-home/releases/download/v0.1.5/app-release.apk';
+const apkUrl = 'https://github.com/soroushasgari021so-dot/asgari-home/releases/latest/download/app-release.apk';
 const officeAddress = 'شهرک شهید حیدری، خیابان رضوان ۹، جنب کوچه محمد مراد کیانی';
 
 function money(value) {
@@ -59,42 +59,89 @@ function PublicListingsMap({ listings }) {
 }
 
 function RequestForm({ onClose }) {
-  const [form, setForm] = useState({ customer_name: '', phone: '', request_type: 'خرید', property_type: 'آپارتمان', details: '' });
+  const [form, setForm] = useState({
+    customer_name: '', phone: '', applicant_role: '', request_type: 'خرید',
+    property_type: 'آپارتمان', budget: '', area: '', deposit_amount: '',
+    monthly_rent: '', floor_number: '', parking_status: '',
+    elevator_status: '', storage_status: '', details: ''
+  });
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
-  const update = (key) => (event) => setForm(old => ({ ...old, [key]: event.target.value }));
+  const isApartment = form.property_type === 'آپارتمان';
+  const isRental = form.request_type === 'رهن و اجاره';
+  const facilityOptions = form.applicant_role === 'مستاجر'
+    ? ['الزامی', 'فرقی ندارد'] : ['دارد', 'ندارد'];
+  const update = (key) => (event) => setForm(old => ({
+    ...old,
+    [key]: event.target.value,
+    ...(key === 'applicant_role' ? { parking_status: '', elevator_status: '', storage_status: '' } : {}),
+    ...(key === 'property_type' && event.target.value !== 'آپارتمان' ? { floor_number: '', elevator_status: '' } : {})
+  }));
   async function submit(event) {
     event.preventDefault();
     if (!supabase) { setMessage('اتصال وب‌سایت به سامانه هنوز تنظیم نشده است.'); return; }
+    if (!form.applicant_role || !form.parking_status || !form.storage_status || (isApartment && !form.elevator_status)) {
+      setMessage('لطفاً مالک یا مستأجر بودن و وضعیت امکانات ملک را مشخص کنید.'); return;
+    }
+    if (isRental && !form.deposit_amount.trim() && !form.monthly_rent.trim()) {
+      setMessage('برای درخواست رهن و اجاره، مبلغ رهن یا اجاره را وارد کنید.'); return;
+    }
     setBusy(true); setMessage('');
+    const numberOrNull = value => value.trim() ? Number(value.replaceAll(',', '').replaceAll('٬', '')) : null;
     try {
       const { error } = await supabase.from('property_requests').insert({
         customer_name: form.customer_name.trim(),
         phone: form.phone.trim(),
+        applicant_role: form.applicant_role,
         request_type: form.request_type,
+        budget: isRental ? null : numberOrNull(form.budget),
+        area: numberOrNull(form.area),
         property_type: form.property_type,
-        details: form.details.trim() || null
+        deposit_amount: isRental ? numberOrNull(form.deposit_amount) : null,
+        monthly_rent: isRental ? numberOrNull(form.monthly_rent) : null,
+        floor_number: isApartment ? numberOrNull(form.floor_number) : null,
+        parking_status: form.parking_status,
+        elevator_status: isApartment ? form.elevator_status : null,
+        storage_status: form.storage_status,
+        details: form.details.trim(),
+        status: 'جدید'
       });
       if (error) throw error;
       setMessage('درخواست شما با موفقیت ثبت شد. کارشناسان املاک عسگری با شما تماس می‌گیرند.');
-      setForm({ customer_name: '', phone: '', request_type: 'خرید', property_type: 'آپارتمان', details: '' });
+      setForm({
+        customer_name: '', phone: '', applicant_role: '', request_type: 'خرید',
+        property_type: 'آپارتمان', budget: '', area: '', deposit_amount: '',
+        monthly_rent: '', floor_number: '', parking_status: '',
+        elevator_status: '', storage_status: '', details: ''
+      });
     } catch (error) {
       setMessage('ثبت درخواست انجام نشد. لطفاً اطلاعات را بررسی و دوباره تلاش کنید.');
     } finally { setBusy(false); }
   }
+  const input = (label, key, props = {}) => <label>{label}<input value={form[key]} onChange={update(key)} {...props}/></label>;
+  const select = (label, key, options) => <label>{label}<select value={form[key]} onChange={update(key)}><option value="">انتخاب کنید</option>{options.map(x => <option key={x} value={x}>{x}</option>)}</select></label>;
   return <div className="modal-backdrop" onMouseDown={e => e.target === e.currentTarget && onClose()}>
     <section className="request-modal">
       <button className="icon-button close-button" onClick={onClose} aria-label="بستن"><X/></button>
       <span className="eyebrow">درخواست مشتری</span><h2>ملک موردنظرت را پیدا می‌کنیم</h2>
       <p>اطلاعات تماس و مشخصات اولیه را وارد کن تا با تو هماهنگ کنیم.</p>
       <form onSubmit={submit} className="request-form">
-        <label>نام و نام خانوادگی<input required value={form.customer_name} onChange={update('customer_name')} placeholder="نام شما"/></label>
-        <label>شماره همراه<input required inputMode="tel" minLength="10" value={form.phone} onChange={update('phone')} placeholder="09xxxxxxxxx"/></label>
+        {input('نام و نام خانوادگی', 'customer_name', { required: true, placeholder: 'نام شما' })}
+        {input('شماره همراه', 'phone', { required: true, inputMode: 'tel', minLength: 10, placeholder: '09xxxxxxxxx' })}
         <div className="form-grid">
-          <label>نوع درخواست<select value={form.request_type} onChange={update('request_type')}><option>خرید</option><option>فروش</option><option>رهن و اجاره</option></select></label>
-          <label>نوع ملک<select value={form.property_type} onChange={update('property_type')}><option>آپارتمان</option><option>خانه</option><option>زمین</option><option>مغازه تجاری</option><option>باغ</option><option>سایر</option></select></label>
+          {select('وضعیت متقاضی', 'applicant_role', ['مالک', 'مستاجر'])}
+          {select('نوع درخواست', 'request_type', ['خرید', 'رهن و اجاره'])}
+          {select('نوع ملک', 'property_type', ['آپارتمان', 'خانه', 'زمین', 'مغازه تجاری', 'باغ', 'سایر'])}
+          {input('متراژ (متر)', 'area', { type: 'number', min: 1 })}
+          {isApartment && input('طبقه', 'floor_number', { type: 'number', min: 0 })}
+          {isRental
+            ? <>{input('مبلغ رهن (تومان)', 'deposit_amount', { type: 'number', min: 0 })}{input('اجاره ماهانه (تومان)', 'monthly_rent', { type: 'number', min: 0 })}</>
+            : input('بودجه (تومان)', 'budget', { type: 'number', min: 0 })}
+          {select('پارکینگ', 'parking_status', facilityOptions)}
+          {isApartment && select('آسانسور', 'elevator_status', facilityOptions)}
+          {select('انباری', 'storage_status', facilityOptions)}
         </div>
-        <label>توضیحات<textarea rows="3" value={form.details} onChange={update('details')} placeholder="محله، بودجه یا توضیحات تکمیلی (اختیاری)"/></label>
+        <label>توضیحات<textarea rows="3" value={form.details} onChange={update('details')} placeholder="محله یا توضیحات تکمیلی (اختیاری)"/></label>
         <button className="button button-primary full" disabled={busy}>{busy ? 'در حال ثبت…' : 'ثبت درخواست'}<ArrowLeft size={17}/></button>
         {message && <div className="form-message" role="status">{message}</div>}
       </form>
