@@ -38,7 +38,6 @@ grant select (
   property_type,
   deal_type,
   area_m2,
-  area_m2,
   bedrooms,
   price,
   mortgage,
@@ -87,7 +86,8 @@ begin
     raise exception 'A private public_listings column is still readable by anon';
   end if;
 
-  if not has_column_privilege('anon', 'public.public_listings', 'property_id', 'SELECT')
+  if not has_column_privilege('anon', 'public.public_listings', 'area_m2', 'SELECT')
+     or not has_column_privilege('anon', 'public.public_listings', 'property_id', 'SELECT')
      or not has_column_privilege('anon', 'public.public_listings', 'public_latitude', 'SELECT')
      or not has_column_privilege('anon', 'public.public_listings', 'public_longitude', 'SELECT')
      or not has_column_privilege('anon', 'public.public_listings', 'neighborhood', 'SELECT') then
