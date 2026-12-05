@@ -1,0 +1,154 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import { createClient } from '@supabase/supabase-js';
+import { ArrowLeft, ArrowUpLeft, Building2, CheckCircle2, Download, Home, MapPin, Menu, Phone, Search, ShieldCheck, SlidersHorizontal, X } from 'lucide-react';
+import './styles.css';
+
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+const supabase = supabaseUrl && supabaseKey ? createClient(supabaseUrl, supabaseKey) : null;
+const apkUrl = 'https://github.com/soroushasgari021so-dot/asgari-home/releases/latest';
+const officePhone = '09363882379';
+
+function money(value) {
+  if (value === null || value === undefined || value === '') return '';
+  return new Intl.NumberFormat('fa-IR').format(Number(value));
+}
+
+function ListingCard({ item }) {
+  const image = Array.isArray(item.image_urls) ? item.image_urls[0] : '';
+  const category = item.category || item.deal_type || '';
+  const area = item.area ?? item.area_m2;
+  const price = item.display_price || (category === 'فروش'
+    ? (item.sale_price || item.price ? money(item.sale_price ?? item.price) + ' تومان' : 'قیمت توافقی')
+    : `رهن ${item.deposit_amount || item.mortgage ? money(item.deposit_amount ?? item.mortgage) + ' تومان' : 'توافقی'} · اجاره ${item.monthly_rent ? money(item.monthly_rent) + ' تومان' : 'توافقی'}`);
+  return <article className="listing-card">
+    <div className="listing-photo">
+      {image ? <img src={image} alt={item.title || 'تصویر ملک'} loading="lazy" /> : <div className="photo-placeholder"><Building2 size={42}/><span>تصویر ملک</span></div>}
+      <span className="deal-tag">{category || 'ملک'}</span>
+    </div>
+    <div className="listing-content">
+      <h3>{item.title || 'فایل ملکی املاک عسگری'}</h3>
+      <p className="listing-location"><MapPin size={15}/>{item.neighborhood || 'نهاوند'}</p>
+      <div className="listing-specs">
+        {area && <span>{money(area)} متر</span>}
+        {item.bedrooms && <span>{money(item.bedrooms)} خواب</span>}
+        {item.property_type && <span>{item.property_type}</span>}
+      </div>
+      <div className="listing-bottom"><strong>{price}</strong><span>کد فایل: {item.file_code || '—'}</span></div>
+    </div>
+  </article>;
+}
+
+function RequestForm({ onClose }) {
+  const [form, setForm] = useState({ customer_name: '', phone: '', request_type: 'خرید', property_type: 'آپارتمان', details: '' });
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const update = (key) => (event) => setForm(old => ({ ...old, [key]: event.target.value }));
+  async function submit(event) {
+    event.preventDefault();
+    if (!supabase) { setMessage('اتصال وب‌سایت به سامانه هنوز تنظیم نشده است.'); return; }
+    setBusy(true); setMessage('');
+    try {
+      const { error } = await supabase.from('property_requests').insert({
+        customer_name: form.customer_name.trim(),
+        phone: form.phone.trim(),
+        request_type: form.request_type,
+        property_type: form.property_type,
+        details: form.details.trim() || null
+      });
+      if (error) throw error;
+      setMessage('درخواست شما با موفقیت ثبت شد. کارشناسان املاک عسگری با شما تماس می‌گیرند.');
+      setForm({ customer_name: '', phone: '', request_type: 'خرید', property_type: 'آپارتمان', details: '' });
+    } catch (error) {
+      setMessage('ثبت درخواست انجام نشد. لطفاً اطلاعات را بررسی و دوباره تلاش کنید.');
+    } finally { setBusy(false); }
+  }
+  return <div className="modal-backdrop" onMouseDown={e => e.target === e.currentTarget && onClose()}>
+    <section className="request-modal">
+      <button className="icon-button close-button" onClick={onClose} aria-label="بستن"><X/></button>
+      <span className="eyebrow">درخواست مشتری</span><h2>ملک موردنظرت را پیدا می‌کنیم</h2>
+      <p>اطلاعات تماس و مشخصات اولیه را وارد کن تا با تو هماهنگ کنیم.</p>
+      <form onSubmit={submit} className="request-form">
+        <label>نام و نام خانوادگی<input required value={form.customer_name} onChange={update('customer_name')} placeholder="نام شما"/></label>
+        <label>شماره همراه<input required inputMode="tel" minLength="10" value={form.phone} onChange={update('phone')} placeholder="09xxxxxxxxx"/></label>
+        <div className="form-grid">
+          <label>نوع درخواست<select value={form.request_type} onChange={update('request_type')}><option>خرید</option><option>فروش</option><option>رهن و اجاره</option></select></label>
+          <label>نوع ملک<select value={form.property_type} onChange={update('property_type')}><option>آپارتمان</option><option>خانه</option><option>زمین</option><option>مغازه تجاری</option><option>باغ</option><option>سایر</option></select></label>
+        </div>
+        <label>توضیحات<textarea rows="3" value={form.details} onChange={update('details')} placeholder="محله، بودجه یا توضیحات تکمیلی (اختیاری)"/></label>
+        <button className="button button-primary full" disabled={busy}>{busy ? 'در حال ثبت…' : 'ثبت درخواست'}<ArrowLeft size={17}/></button>
+        {message && <div className="form-message" role="status">{message}</div>}
+      </form>
+    </section>
+  </div>;
+}
+
+function App() {
+  const [listings, setListings] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [query, setQuery] = useState('');
+  const [category, setCategory] = useState('همه');
+  const [showRequest, setShowRequest] = useState(false);
+  const [mobileMenu, setMobileMenu] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      if (!supabase) { setError('اتصال به پایگاه داده هنوز پیکربندی نشده است.'); setLoading(false); return; }
+      try {
+        const { data, error } = await supabase.from('public_listings').select('*').eq('is_published', true).order('created_at', { ascending: false }).limit(60);
+        if (error) throw error;
+        if (active) setListings(data || []);
+      } catch (e) { if (active) setError('دریافت فایل‌های ملکی با مشکل روبه‌رو شد.'); }
+      finally { if (active) setLoading(false); }
+    }
+    load();
+    return () => { active = false; };
+  }, []);
+
+  const filtered = useMemo(() => listings.filter(item => {
+    const text = `${item.title || ''} ${item.neighborhood || ''} ${item.property_type || ''}`;
+    const matchesText = text.toLocaleLowerCase('fa').includes(query.trim().toLocaleLowerCase('fa'));
+    const itemCategory = item.category || item.deal_type || '';
+    return matchesText && (category === 'همه' || itemCategory === category);
+  }), [listings, query, category]);
+
+  return <>
+    <header className="site-header">
+      <a className="brand" href="#home" aria-label="ASGARI HOME"><span className="brand-mark">A</span><span><b>ASGARI HOME</b><small>املاک عسگری نهاوند</small></span></a>
+      <nav className={mobileMenu ? 'nav-links open' : 'nav-links'}>
+        <a href="#listings" onClick={() => setMobileMenu(false)}>فایل‌های ملکی</a><a href="#about" onClick={() => setMobileMenu(false)}>درباره ما</a><a href="#contact" onClick={() => setMobileMenu(false)}>ارتباط با ما</a>
+      </nav>
+      <div className="header-actions"><a className="button button-outline desktop-download" href={apkUrl} target="_blank" rel="noreferrer"><Download size={16}/> دریافت اپلیکیشن</a><button className="icon-button mobile-menu" onClick={() => setMobileMenu(!mobileMenu)} aria-label="منو">{mobileMenu ? <X/> : <Menu/>}</button></div>
+    </header>
+
+    <main id="home">
+      <section className="hero">
+        <div className="hero-copy"><span className="eyebrow"><span className="eyebrow-dot"/> همراه مطمئن شما در بازار ملک نهاوند</span>
+          <h1>خانه بعدی‌ات،<br/><em>از اینجا</em> شروع می‌شود.</h1>
+          <p>فایل‌های منتخب خرید، فروش، رهن و اجاره را در املاک عسگری ببین و با اطمینان برای انتخابت قدم بردار.</p>
+          <div className="hero-actions"><a href="#listings" className="button button-primary">مشاهده فایل‌ها <ArrowLeft size={18}/></a><button className="button button-light" onClick={() => setShowRequest(true)}>ثبت درخواست ملک</button></div>
+          <div className="hero-trust"><ShieldCheck size={17}/> همراهی و مشاوره املاک عسگری نهاوند</div>
+        </div>
+        <div className="hero-visual"><div className="hero-image"></div><div className="floating-note"><span className="note-icon"><Home size={18}/></span><span><b>انتخاب آگاهانه ملک</b><small>با همراهی کارشناسان املاک عسگری</small></span></div><div className="gold-orbit"></div></div>
+      </section>
+
+      <section className="search-panel" aria-label="جستجوی ملک"><div className="search-title"><Search size={20}/><b>دنبال چه ملکی هستی؟</b></div><div className="search-controls"><div className="search-input"><Search size={18}/><input value={query} onChange={e => setQuery(e.target.value)} placeholder="جستجو بر اساس عنوان یا محله…"/></div><div className="category-tabs">{['همه','فروش','رهن و اجاره'].map(x => <button key={x} className={category === x ? 'active' : ''} onClick={() => setCategory(x)}>{x}</button>)}</div></div></section>
+
+      <section className="listings-section" id="listings"><div className="section-heading"><div><span className="eyebrow">فایل‌های املاک عسگری</span><h2>فرصت‌های ملکی منتخب</h2><p>فایل‌های منتشرشده را بررسی کن و برای اطلاعات بیشتر با ما در ارتباط باش.</p></div><span className="result-count">{loading ? '…' : `${money(filtered.length)} فایل`}</span></div>
+        {loading ? <div className="empty-state">در حال دریافت فایل‌های ملکی…</div> : error ? <div className="empty-state">{error}</div> : filtered.length ? <div className="listing-grid">{filtered.map(item => <ListingCard key={item.id} item={item}/>)}</div> : <div className="empty-state"><Building2 size={32}/><b>فایلی مطابق جستجوی شما پیدا نشد</b><span>عبارت دیگری جستجو کنید یا درخواست ملک ثبت کنید.</span><button className="button button-primary" onClick={() => setShowRequest(true)}>ثبت درخواست ملک</button></div>}
+      </section>
+
+      <section className="app-promo"><div className="promo-icon"><Download size={27}/></div><div><span className="eyebrow">همیشه همراه شما</span><h2>ASGARI HOME را روی گوشی داشته باش</h2><p>نسخه اندروید را دریافت کن یا همین نسخه وب را به صفحه اصلی گوشی اضافه کن.</p></div><a className="button button-primary" href={apkUrl} target="_blank" rel="noreferrer">دریافت اپلیکیشن <ArrowUpLeft size={17}/></a></section>
+
+      <section className="about-section" id="about"><div className="about-symbol">A</div><div><span className="eyebrow">درباره املاک عسگری</span><h2>انتخاب ملک، با شناخت و اعتماد</h2><p>املاک عسگری نهاوند در مسیر خرید، فروش، رهن و اجاره همراه شماست. برای بررسی فایل‌ها و دریافت مشاوره با ما در تماس باشید.</p></div><div className="about-contact"><b><Phone size={17}/> {officePhone}</b><a href="https://t.me/amlak_asgari" target="_blank" rel="noreferrer">کانال تلگرام املاک عسگری <ArrowLeft size={15}/></a></div></section>
+    </main>
+
+    <footer id="contact"><div className="footer-brand"><b>ASGARI HOME</b><span>املاک عسگری نهاوند</span></div><p>خرید، فروش، رهن و اجاره ملک با همراهی املاک عسگری</p><a href={`tel:${officePhone}`}><Phone size={16}/>{officePhone}</a><small>© {new Date().getFullYear()} ASGARI HOME. تمامی حقوق محفوظ است.</small></footer>
+    {showRequest && <RequestForm onClose={() => setShowRequest(false)}/>}
+  </>;
+}
+
+createRoot(document.getElementById('root')).render(<App/>);
