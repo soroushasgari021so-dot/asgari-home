@@ -1,0 +1,11 @@
+{
+  "name": "ASGARI HOME | املاک عسگری",
+  "short_name": "ASGARI HOME",
+  "lang": "fa",
+  "dir": "rtl",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f7f6f2",
+  "theme_color": "#151515",
+  "description": "سامانه جستجوی املاک املاک عسگری نهاوند"
+}
