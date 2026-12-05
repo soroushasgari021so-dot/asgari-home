@@ -43,7 +43,7 @@ function ListingCard({ item }) {
 }
 
 function PublicListingsMap({ listings }) {
-  const mapped = listings.filter(item => Number.isFinite(Number(item.public_latitude)) && Number.isFinite(Number(item.public_longitude)));
+  const mapped = listings.filter(item => item.public_latitude != null && item.public_longitude != null && Number.isFinite(Number(item.public_latitude)) && Number.isFinite(Number(item.public_longitude)));
   return <section className="map-section" id="map">
     <div className="section-heading"><div><span className="eyebrow">موقعیت تقریبی فایل‌ها</span><h2>ملک‌ها را روی نقشه ببین</h2><p>موقعیت‌ها تقریبی هستند و نشانی دقیق ملک نمایش داده نمی‌شود.</p></div></div>
     <div className="public-map">
