@@ -33,6 +33,7 @@ $$;
 
 grant select (
   id,
+  property_id,
   title,
   property_type,
   deal_type,
