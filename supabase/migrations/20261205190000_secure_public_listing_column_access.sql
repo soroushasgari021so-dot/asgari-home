@@ -86,7 +86,8 @@ begin
     raise exception 'A private public_listings column is still readable by anon';
   end if;
 
-  if not has_column_privilege('anon', 'public.public_listings', 'public_latitude', 'SELECT')
+  if not has_column_privilege('anon', 'public.public_listings', 'property_id', 'SELECT')
+     or not has_column_privilege('anon', 'public.public_listings', 'public_latitude', 'SELECT')
      or not has_column_privilege('anon', 'public.public_listings', 'public_longitude', 'SELECT')
      or not has_column_privilege('anon', 'public.public_listings', 'neighborhood', 'SELECT') then
     raise exception 'The safe public listing projection is missing required column grants';
