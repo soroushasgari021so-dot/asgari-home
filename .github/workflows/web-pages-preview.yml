@@ -1,6 +1,7 @@
 name: Deploy ASGARI HOME preview to GitHub Pages
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - feature/asgari-home-web-platform
