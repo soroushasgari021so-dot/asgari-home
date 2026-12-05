@@ -223,6 +223,12 @@ function App() {
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('همه');
+  const [propertyType, setPropertyType] = useState('همه');
+  const [neighborhood, setNeighborhood] = useState('همه');
+  const [minArea, setMinArea] = useState('');
+  const [maxArea, setMaxArea] = useState('');
+  const [minPrice, setMinPrice] = useState('');
+  const [maxPrice, setMaxPrice] = useState('');
   const [showRequest, setShowRequest] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
   const [selectedListing, setSelectedListing] = useState(null);
@@ -244,12 +250,30 @@ function App() {
     return () => { active = false; };
   }, []);
 
+  const propertyTypes = useMemo(() => [...new Set(listings.map(item => item.property_type).filter(Boolean))].sort(), [listings]);
+  const neighborhoods = useMemo(() => [...new Set(listings.map(item => item.neighborhood).filter(Boolean))].sort(), [listings]);
+  const toNumber = value => {
+    const normalized = normalizeDigits(String(value ?? '')).replace(/[٬,\s]/g, '');
+    const parsed = Number(normalized);
+    return Number.isFinite(parsed) ? parsed : null;
+  };
   const filtered = useMemo(() => listings.filter(item => {
     const text = `${item.title || ''} ${item.neighborhood || ''} ${item.property_type || ''}`;
     const matchesText = text.toLocaleLowerCase('fa').includes(query.trim().toLocaleLowerCase('fa'));
     const itemCategory = item.category || item.deal_type || '';
-    return matchesText && (category === 'همه' || itemCategory === category);
-  }), [listings, query, category]);
+    const areaValue = toNumber(item.area ?? item.area_m2);
+    const priceValue = toNumber(itemCategory === 'فروش'
+      ? (item.sale_price ?? item.price)
+      : (item.monthly_rent ?? item.deposit_amount ?? item.mortgage));
+    return matchesText
+      && (category === 'همه' || itemCategory === category)
+      && (propertyType === 'همه' || item.property_type === propertyType)
+      && (neighborhood === 'همه' || item.neighborhood === neighborhood)
+      && (!minArea || (areaValue !== null && areaValue >= Number(minArea)))
+      && (!maxArea || (areaValue !== null && areaValue <= Number(maxArea)))
+      && (!minPrice || (priceValue !== null && priceValue >= Number(minPrice)))
+      && (!maxPrice || (priceValue !== null && priceValue <= Number(maxPrice)));
+  }), [listings, query, category, propertyType, neighborhood, minArea, maxArea, minPrice, maxPrice]);
 
   return <>
     <header className="site-header">
@@ -271,7 +295,23 @@ function App() {
         <div className="hero-visual"><div className="hero-image"></div><div className="floating-note"><span className="note-icon"><Home size={18}/></span><span><b>انتخاب آگاهانه ملک</b><small>با همراهی کارشناسان املاک عسگری</small></span></div><div className="gold-orbit"></div></div>
       </section>
 
-      <section className="search-panel" aria-label="جستجوی ملک"><div className="search-title"><Search size={20}/><b>دنبال چه ملکی هستی؟</b></div><div className="search-controls"><div className="search-input"><Search size={18}/><input value={query} onChange={e => setQuery(e.target.value)} placeholder="جستجو بر اساس عنوان یا محله…"/></div><div className="category-tabs">{['همه','فروش','رهن و اجاره'].map(x => <button key={x} className={category === x ? 'active' : ''} onClick={() => setCategory(x)}>{x}</button>)}</div></div></section>
+      <section className="search-panel" aria-label="جستجوی ملک">
+        <div className="search-title"><Search size={20}/><b>دنبال چه ملکی هستی؟</b></div>
+        <div className="search-controls">
+          <div className="search-input"><Search size={18}/><input value={query} onChange={e => setQuery(e.target.value)} placeholder="جستجو بر اساس عنوان یا محله…"/></div>
+          <div className="category-tabs">{['همه','فروش','رهن و اجاره'].map(x => <button key={x} className={category === x ? 'active' : ''} onClick={() => setCategory(x)}>{x}</button>)}</div>
+        </div>
+        <div className="advanced-filters">
+          <label>نوع ملک<select value={propertyType} onChange={e => setPropertyType(e.target.value)}><option value="همه">همه انواع</option>{propertyTypes.map(value => <option key={value} value={value}>{value}</option>)}</select></label>
+          <label>محله<select value={neighborhood} onChange={e => setNeighborhood(e.target.value)}><option value="همه">همه محله‌ها</option>{neighborhoods.map(value => <option key={value} value={value}>{value}</option>)}</select></label>
+          <label>حداقل متراژ<input type="number" min="0" inputMode="numeric" value={minArea} onChange={e => setMinArea(e.target.value)} placeholder="مثلاً ۸۰"/></label>
+          <label>حداکثر متراژ<input type="number" min="0" inputMode="numeric" value={maxArea} onChange={e => setMaxArea(e.target.value)} placeholder="مثلاً ۱۵۰"/></label>
+          <label>حداقل مبلغ (تومان)<input type="number" min="0" inputMode="numeric" value={minPrice} onChange={e => setMinPrice(e.target.value)} placeholder="حداقل"/></label>
+          <label>حداکثر مبلغ (تومان)<input type="number" min="0" inputMode="numeric" value={maxPrice} onChange={e => setMaxPrice(e.target.value)} placeholder="حداکثر"/></label>
+          <button type="button" className="clear-filters" onClick={() => {setQuery('');setCategory('همه');setPropertyType('همه');setNeighborhood('همه');setMinArea('');setMaxArea('');setMinPrice('');setMaxPrice('');}}>پاک‌کردن فیلترها</button>
+        </div>
+        <p className="filter-hint">در آگهی‌های فروش، مبلغ فروش و در رهن و اجاره، اجاره ماهانه مبنای فیلتر مبلغ است.</p>
+      </section>
 
       <section className="listings-section" id="listings"><div className="section-heading"><div><span className="eyebrow">فایل‌های املاک عسگری</span><h2>فرصت‌های ملکی منتخب</h2><p>فایل‌های منتشرشده را بررسی کن و برای اطلاعات بیشتر با ما در ارتباط باش.</p></div><span className="result-count">{loading ? '…' : `${money(filtered.length)} فایل`}</span></div>
         {loading ? <div className="empty-state">در حال دریافت فایل‌های ملکی…</div> : error ? <div className="empty-state">{error}</div> : filtered.length ? <div className="listing-grid">{filtered.map(item => <ListingCard key={item.id} item={item} onOpen={setSelectedListing}/>)}</div> : <div className="empty-state"><Building2 size={32}/><b>فایلی مطابق جستجوی شما پیدا نشد</b><span>عبارت دیگری جستجو کنید یا درخواست ملک ثبت کنید.</span><button className="button button-primary" onClick={() => setShowRequest(true)}>ثبت درخواست ملک</button></div>}
