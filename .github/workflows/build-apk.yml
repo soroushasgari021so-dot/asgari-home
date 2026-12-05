@@ -34,8 +34,28 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Generate Android platform files
-        run: flutter create --no-pub --platforms=android --project-name asgari_home .
+      - name: Generate Android and Web platform files
+        run: flutter create --no-pub --platforms=android,web --project-name asgari_home .
+
+      - name: Set ASGARI HOME web metadata
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          index = Path("web/index.html")
+          source = index.read_text(encoding="utf-8")
+          source = re.sub(
+              r"<title>.*?</title>",
+              "<title>ASGARI HOME | املاک عسگری نهاوند</title>",
+              source,
+              count=1,
+          )
+          description = '<meta name="description" content="مشاهده فایل‌های خرید، فروش، رهن و اجاره املاک عسگری نهاوند">'
+          if 'name="description"' not in source:
+              source = source.replace("</head>", f"  {description}\\n</head>", 1)
+          index.write_text(source, encoding="utf-8")
+          PY
 
       - name: Restore main Dart source
         run: cp lib/main.dart.txt lib/main.dart
@@ -191,4 +211,20 @@ jobs:
         with:
           name: asgarihome-updated-release
           path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+
+      - name: Build responsive Flutter web app
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          flutter build web --release \\
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" \\
+            --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
+
+      - name: Upload web build
+        uses: actions/upload-artifact@v4
+        with:
+          name: asgarihome-web-build
+          path: build/web/
           if-no-files-found: error
