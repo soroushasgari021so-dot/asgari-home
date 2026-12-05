@@ -38,6 +38,7 @@ grant select (
   property_type,
   deal_type,
   area_m2,
+  area_m2,
   bedrooms,
   price,
   mortgage,
