@@ -17,6 +17,14 @@ function money(value) {
   return new Intl.NumberFormat('fa-IR').format(Number(value));
 }
 
+function normalizeDigits(value) {
+  const persian = '۰۱۲۳۴۵۶۷۸۹';
+  const arabic = '٠١٢٣٤٥٦٧٨٩';
+  return String(value ?? '')
+    .replace(/[۰-۹]/g, digit => String(persian.indexOf(digit)))
+    .replace(/[٠-٩]/g, digit => String(arabic.indexOf(digit)));
+}
+
 function ListingCard({ item }) {
   const image = Array.isArray(item.image_urls) ? item.image_urls[0] : '';
   const category = item.category || item.deal_type || '';
@@ -98,11 +106,11 @@ function RequestForm({ onClose }) {
       setMessage('برای درخواست رهن و اجاره، مبلغ رهن یا اجاره را وارد کنید.'); return;
     }
     setBusy(true); setMessage('');
-    const numberOrNull = value => value.trim() ? Number(value.replaceAll(',', '').replaceAll('٬', '')) : null;
+    const numberOrNull = value => value.trim() ? Number(normalizeDigits(value).replace(/[٬,]/g, '')) : null;
     try {
       const { error } = await supabase.from('property_requests').insert({
         customer_name: form.customer_name.trim(),
-        phone: form.phone.trim(),
+        phone: normalizeDigits(form.phone.trim()),
         applicant_role: form.applicant_role,
         request_type: form.request_type,
         budget: isRental ? null : numberOrNull(form.budget),
