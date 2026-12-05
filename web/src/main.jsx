@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createClient } from '@supabase/supabase-js';
 import { ArrowLeft, ArrowUpLeft, Building2, Download, Home, MapPin, Menu, Search, ShieldCheck, X } from 'lucide-react';
-import { CircleMarker, MapContainer, Popup, TileLayer } from 'react-leaflet';
+import { CircleMarker, MapContainer, Popup, TileLayer, useMapEvents } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import './styles.css';
 
@@ -58,6 +58,16 @@ function PublicListingsMap({ listings }) {
   </section>;
 }
 
+
+function RequestMapClick({ onSelect }) {
+  useMapEvents({
+    click(event) {
+      onSelect([event.latlng.lat, event.latlng.lng]);
+    }
+  });
+  return null;
+}
+
 function RequestForm({ onClose }) {
   const [form, setForm] = useState({
     customer_name: '', phone: '', applicant_role: '', request_type: 'خرید',
@@ -67,6 +77,7 @@ function RequestForm({ onClose }) {
   });
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [selectedLocation, setSelectedLocation] = useState(null);
   const isApartment = form.property_type === 'آپارتمان';
   const isRental = form.request_type === 'رهن و اجاره';
   const facilityOptions = form.applicant_role === 'مستاجر'
@@ -103,11 +114,14 @@ function RequestForm({ onClose }) {
         parking_status: form.parking_status,
         elevator_status: isApartment ? form.elevator_status : null,
         storage_status: form.storage_status,
+        latitude: selectedLocation?.[0] ?? null,
+        longitude: selectedLocation?.[1] ?? null,
         details: form.details.trim(),
         status: 'جدید'
       });
       if (error) throw error;
       setMessage('درخواست شما با موفقیت ثبت شد. کارشناسان املاک عسگری با شما تماس می‌گیرند.');
+      setSelectedLocation(null);
       setForm({
         customer_name: '', phone: '', applicant_role: '', request_type: 'خرید',
         property_type: 'آپارتمان', budget: '', area: '', deposit_amount: '',
@@ -141,6 +155,15 @@ function RequestForm({ onClose }) {
           {isApartment && select('آسانسور', 'elevator_status', facilityOptions)}
           {select('انباری', 'storage_status', facilityOptions)}
         </div>
+        <label>موقعیت ملک روی نقشه <span className="map-private-note">(اختیاری؛ فقط برای بررسی مدیریت ثبت می‌شود)</span></label>
+        <div className="request-location-map">
+          <MapContainer center={selectedLocation || [34.1885, 48.3764]} zoom={13} scrollWheelZoom={false}>
+            <TileLayer attribution='&copy; OpenStreetMap contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+            <RequestMapClick onSelect={setSelectedLocation}/>
+            {selectedLocation && <CircleMarker center={selectedLocation} radius={9} pathOptions={{ color: '#9f7d2d', fillColor: '#c7a34b', fillOpacity: 0.9 }}/>}
+          </MapContainer>
+        </div>
+        {selectedLocation && <button type="button" className="clear-location" onClick={() => setSelectedLocation(null)}>حذف موقعیت انتخاب‌شده</button>}
         <label>توضیحات<textarea rows="3" value={form.details} onChange={update('details')} placeholder="محله یا توضیحات تکمیلی (اختیاری)"/></label>
         <button className="button button-primary full" disabled={busy}>{busy ? 'در حال ثبت…' : 'ثبت درخواست'}<ArrowLeft size={17}/></button>
         {message && <div className="form-message" role="status">{message}</div>}
