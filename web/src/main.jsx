@@ -21,7 +21,7 @@ function ListingCard({ item }) {
   const area = item.area ?? item.area_m2;
   const price = item.display_price || (category === 'فروش'
     ? (item.sale_price || item.price ? money(item.sale_price ?? item.price) + ' تومان' : 'قیمت توافقی')
-    : \`رهن \${item.deposit_amount || item.mortgage ? money(item.deposit_amount ?? item.mortgage) + ' تومان' : 'توافقی'} · اجاره \${item.monthly_rent ? money(item.monthly_rent) + ' تومان' : 'توافقی'}\`);
+    : `رهن ${item.deposit_amount || item.mortgage ? money(item.deposit_amount ?? item.mortgage) + ' تومان' : 'توافقی'} · اجاره ${item.monthly_rent ? money(item.monthly_rent) + ' تومان' : 'توافقی'}`);
   return <article className="listing-card">
     <div className="listing-photo">
       {image ? <img src={image} alt={item.title || 'تصویر ملک'} loading="lazy" /> : <div className="photo-placeholder"><Building2 size={42}/><span>تصویر ملک</span></div>}
@@ -111,7 +111,7 @@ function App() {
   }, []);
 
   const filtered = useMemo(() => listings.filter(item => {
-    const text = \`\${item.title || ''} \${item.neighborhood || ''} \${item.property_type || ''}\`;
+    const text = `${item.title || ''} ${item.neighborhood || ''} ${item.property_type || ''}`;
     const matchesText = text.toLocaleLowerCase('fa').includes(query.trim().toLocaleLowerCase('fa'));
     const itemCategory = item.category || item.deal_type || '';
     return matchesText && (category === 'همه' || itemCategory === category);
@@ -139,7 +139,7 @@ function App() {
 
       <section className="search-panel" aria-label="جستجوی ملک"><div className="search-title"><Search size={20}/><b>دنبال چه ملکی هستی؟</b></div><div className="search-controls"><div className="search-input"><Search size={18}/><input value={query} onChange={e => setQuery(e.target.value)} placeholder="جستجو بر اساس عنوان یا محله…"/></div><div className="category-tabs">{['همه','فروش','رهن و اجاره'].map(x => <button key={x} className={category === x ? 'active' : ''} onClick={() => setCategory(x)}>{x}</button>)}</div></div></section>
 
-      <section className="listings-section" id="listings"><div className="section-heading"><div><span className="eyebrow">فایل‌های املاک عسگری</span><h2>فرصت‌های ملکی منتخب</h2><p>فایل‌های منتشرشده را بررسی کن و برای اطلاعات بیشتر با ما در ارتباط باش.</p></div><span className="result-count">{loading ? '…' : \`\${money(filtered.length)} فایل\`}</span></div>
+      <section className="listings-section" id="listings"><div className="section-heading"><div><span className="eyebrow">فایل‌های املاک عسگری</span><h2>فرصت‌های ملکی منتخب</h2><p>فایل‌های منتشرشده را بررسی کن و برای اطلاعات بیشتر با ما در ارتباط باش.</p></div><span className="result-count">{loading ? '…' : `${money(filtered.length)} فایل`}</span></div>
         {loading ? <div className="empty-state">در حال دریافت فایل‌های ملکی…</div> : error ? <div className="empty-state">{error}</div> : filtered.length ? <div className="listing-grid">{filtered.map(item => <ListingCard key={item.id} item={item}/>)}</div> : <div className="empty-state"><Building2 size={32}/><b>فایلی مطابق جستجوی شما پیدا نشد</b><span>عبارت دیگری جستجو کنید یا درخواست ملک ثبت کنید.</span><button className="button button-primary" onClick={() => setShowRequest(true)}>ثبت درخواست ملک</button></div>}
       </section>
 
