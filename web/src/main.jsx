@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createClient } from '@supabase/supabase-js';
 import { ArrowLeft, ArrowUpLeft, Building2, Download, Home, MapPin, Menu, Search, ShieldCheck, X } from 'lucide-react';
+import { CircleMarker, MapContainer, Popup, TileLayer } from 'react-leaflet';
+import 'leaflet/dist/leaflet.css';
 import './styles.css';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
@@ -38,6 +40,22 @@ function ListingCard({ item }) {
       <div className="listing-bottom"><strong>{price}</strong><span>کد فایل: {item.file_code || '—'}</span></div>
     </div>
   </article>;
+}
+
+function PublicListingsMap({ listings }) {
+  const mapped = listings.filter(item => Number.isFinite(Number(item.public_latitude)) && Number.isFinite(Number(item.public_longitude)));
+  return <section className="map-section" id="map">
+    <div className="section-heading"><div><span className="eyebrow">موقعیت تقریبی فایل‌ها</span><h2>ملک‌ها را روی نقشه ببین</h2><p>موقعیت‌ها تقریبی هستند و نشانی دقیق ملک نمایش داده نمی‌شود.</p></div></div>
+    <div className="public-map">
+      <MapContainer center={[34.19, 48.37]} zoom={13} scrollWheelZoom={false}>
+        <TileLayer attribution='&copy; OpenStreetMap contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+        {mapped.map(item => <CircleMarker key={item.id} center={[Number(item.public_latitude), Number(item.public_longitude)]} radius={8} pathOptions={{ color: '#9f7d2d', fillColor: '#c7a34b', fillOpacity: 0.85 }}>
+          <Popup><b>{item.title || 'فایل ملکی'}</b><br/>{item.neighborhood || 'نهاوند'}<br/>{item.display_price || 'برای اطلاع از قیمت تماس بگیرید'}</Popup>
+        </CircleMarker>)}
+      </MapContainer>
+      {!mapped.length && <div className="map-empty">برای فایل‌های منتشرشده موقعیت تقریبی ثبت نشده است.</div>}
+    </div>
+  </section>;
 }
 
 function RequestForm({ onClose }) {
@@ -142,6 +160,8 @@ function App() {
       <section className="listings-section" id="listings"><div className="section-heading"><div><span className="eyebrow">فایل‌های املاک عسگری</span><h2>فرصت‌های ملکی منتخب</h2><p>فایل‌های منتشرشده را بررسی کن و برای اطلاعات بیشتر با ما در ارتباط باش.</p></div><span className="result-count">{loading ? '…' : `${money(filtered.length)} فایل`}</span></div>
         {loading ? <div className="empty-state">در حال دریافت فایل‌های ملکی…</div> : error ? <div className="empty-state">{error}</div> : filtered.length ? <div className="listing-grid">{filtered.map(item => <ListingCard key={item.id} item={item}/>)}</div> : <div className="empty-state"><Building2 size={32}/><b>فایلی مطابق جستجوی شما پیدا نشد</b><span>عبارت دیگری جستجو کنید یا درخواست ملک ثبت کنید.</span><button className="button button-primary" onClick={() => setShowRequest(true)}>ثبت درخواست ملک</button></div>}
       </section>
+
+      {!loading && !error && <PublicListingsMap listings={filtered}/>}
 
       <section className="app-promo"><div className="promo-icon"><Download size={27}/></div><div><span className="eyebrow">همیشه همراه شما</span><h2>ASGARI HOME را روی گوشی داشته باش</h2><p>نسخه اندروید را دریافت کن یا همین نسخه وب را به صفحه اصلی گوشی اضافه کن.</p></div><a className="button button-primary" href={apkUrl} target="_blank" rel="noreferrer">دریافت اپلیکیشن <ArrowUpLeft size={17}/></a></section>
 
