@@ -6,7 +6,10 @@ import { CircleMarker, MapContainer, Popup, TileLayer, useMapEvents } from 'reac
 import 'leaflet/dist/leaflet.css';
 import './styles.css';
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+const configuredSupabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+// Accept either the project root URL or a URL that accidentally includes the REST path.
+// supabase-js appends /rest/v1 itself, so remove any duplicated REST suffix here.
+const supabaseUrl = configuredSupabaseUrl?.trim().replace(/\/+$/, '').replace(/(?:\/rest\/v1)+$/i, '');
 const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 const supabase = supabaseUrl && supabaseKey ? createClient(supabaseUrl, supabaseKey) : null;
 const apkUrl = 'https://github.com/soroushasgari021so-dot/asgari-home/releases/latest/download/app-release.apk';
