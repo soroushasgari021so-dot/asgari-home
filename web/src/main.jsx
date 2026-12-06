@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createClient } from '@supabase/supabase-js';
 import { ArrowLeft, ArrowUpLeft, Building2, Download, Home, MapPin, Menu, Search, ShieldCheck, X } from 'lucide-react';
+import { AdminDashboard, AdminLogin, CustomerTools, ThemeToggle } from './customer-tools.jsx';
 import { CircleMarker, MapContainer, Popup, TileLayer, useMapEvents } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import './styles.css';
@@ -258,6 +259,26 @@ function App() {
   const [mobileMenu, setMobileMenu] = useState(false);
   const [selectedListing, setSelectedListing] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [theme, setTheme] = useState('light');
+  const [showAdminLogin, setShowAdminLogin] = useState(false);
+  const [adminUser, setAdminUser] = useState(null);
+
+  useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
+
+  useEffect(() => {
+    let active = true;
+    async function restoreAdminSession() {
+      if (!supabase) return;
+      const { data } = await supabase.auth.getSession();
+      const user = data.session?.user;
+      if (!user) return;
+      const { data: membership } = await supabase.from('admin_users').select('user_id').eq('user_id', user.id).maybeSingle();
+      if (active && membership) setAdminUser(user);
+      else if (active) await supabase.auth.signOut({ scope: 'local' });
+    }
+    restoreAdminSession();
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     setLoading(true);
@@ -309,7 +330,7 @@ function App() {
       <nav className={mobileMenu ? 'nav-links open' : 'nav-links'}>
         <a href="#listings" onClick={() => setMobileMenu(false)}>فایل‌های ملکی</a><a href="#about" onClick={() => setMobileMenu(false)}>درباره ما</a><a href="#contact" onClick={() => setMobileMenu(false)}>ارتباط با ما</a>
       </nav>
-      <div className="header-actions"><a className="button button-outline desktop-download" href={apkUrl} target="_blank" rel="noreferrer"><Download size={16}/> دریافت اپلیکیشن</a><button className="icon-button mobile-menu" onClick={() => setMobileMenu(!mobileMenu)} aria-label="منو">{mobileMenu ? <X/> : <Menu/>}</button></div>
+      <div className="header-actions"><ThemeToggle theme={theme} setTheme={setTheme}/><button className="button button-outline admin-entry" onClick={() => setShowAdminLogin(true)}>{adminUser ? 'ورود به پنل' : 'ورود مدیران'} <LogIn size={15}/></button><a className="button button-outline desktop-download" href={apkUrl} target="_blank" rel="noreferrer"><Download size={16}/> دریافت اپلیکیشن</a><button className="icon-button mobile-menu" onClick={() => setMobileMenu(!mobileMenu)} aria-label="منو">{mobileMenu ? <X/> : <Menu/>}</button></div>
     </header>
 
     <main id="home">
@@ -347,6 +368,8 @@ function App() {
 
       {!loading && !error && <PublicListingsMap listings={filtered}/>}
 
+      <CustomerTools />
+
       <section className="app-promo"><div className="promo-icon"><Download size={27}/></div><div><span className="eyebrow">همیشه همراه شما</span><h2>ASGARI HOME را روی گوشی داشته باش</h2><p>نسخه اندروید را دریافت کن یا همین نسخه وب را به صفحه اصلی گوشی اضافه کن.</p></div><a className="button button-primary" href={apkUrl} target="_blank" rel="noreferrer">دریافت اپلیکیشن <ArrowUpLeft size={17}/></a></section>
 
       <section className="about-section" id="about"><div className="about-symbol">A</div><div><span className="eyebrow">درباره املاک عسگری</span><h2>انتخاب ملک، با شناخت و اعتماد</h2><p>املاک عسگری نهاوند در مسیر خرید، فروش، رهن و اجاره همراه شماست. برای بررسی فایل‌ها و دریافت مشاوره با ما در تماس باشید.</p></div><div className="about-contact"><b>{officeAddress}</b><a href="https://t.me/amlak_asgari" target="_blank" rel="noreferrer">کانال تلگرام املاک عسگری <ArrowLeft size={15}/></a></div></section>
@@ -354,6 +377,8 @@ function App() {
 
     <footer id="contact"><div className="footer-brand"><b>ASGARI HOME</b><span>املاک عسگری نهاوند</span></div><p>خرید، فروش، رهن و اجاره ملک با همراهی املاک عسگری</p><a href="https://t.me/amlak_asgari" target="_blank" rel="noreferrer">ارتباط از طریق تلگرام</a><small>© {new Date().getFullYear()} ASGARI HOME. تمامی حقوق محفوظ است.</small></footer>
     {showRequest && <RequestForm onClose={() => setShowRequest(false)}/>}
+    {showAdminLogin && <AdminLogin supabase={supabase} onClose={() => setShowAdminLogin(false)} onLogin={user => { setAdminUser(user); setShowAdminLogin(false); }}/ >}
+    {adminUser && <AdminDashboard supabase={supabase} user={adminUser} onClose={() => setAdminUser(null)} onLogout={async () => { await supabase.auth.signOut({ scope: 'local' }); setAdminUser(null); }}/ >}
     {selectedListing && <ListingDetails item={selectedListing} onClose={() => setSelectedListing(null)}/>}
   </>;
 }
