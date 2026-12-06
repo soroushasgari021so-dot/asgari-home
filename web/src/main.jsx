@@ -377,8 +377,8 @@ function App() {
 
     <footer id="contact"><div className="footer-brand"><b>ASGARI HOME</b><span>املاک عسگری نهاوند</span></div><p>خرید، فروش، رهن و اجاره ملک با همراهی املاک عسگری</p><a href="https://t.me/amlak_asgari" target="_blank" rel="noreferrer">ارتباط از طریق تلگرام</a><small>© {new Date().getFullYear()} ASGARI HOME. تمامی حقوق محفوظ است.</small></footer>
     {showRequest && <RequestForm onClose={() => setShowRequest(false)}/>}
-    {showAdminLogin && <AdminLogin supabase={supabase} onClose={() => setShowAdminLogin(false)} onLogin={user => { setAdminUser(user); setShowAdminLogin(false); }}/ >}
-    {adminUser && <AdminDashboard supabase={supabase} user={adminUser} onClose={() => setAdminUser(null)} onLogout={async () => { await supabase.auth.signOut({ scope: 'local' }); setAdminUser(null); }}/ >}
+    {showAdminLogin && <AdminLogin supabase={supabase} onClose={() => setShowAdminLogin(false)} onLogin={user => { setAdminUser(user); setShowAdminLogin(false); }}/>}
+    {adminUser && <AdminDashboard supabase={supabase} user={adminUser} onClose={() => setAdminUser(null)} onLogout={async () => { await supabase.auth.signOut({ scope: 'local' }); setAdminUser(null); }}/>}
     {selectedListing && <ListingDetails item={selectedListing} onClose={() => setSelectedListing(null)}/>}
   </>;
 }
