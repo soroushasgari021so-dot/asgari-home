@@ -290,7 +290,7 @@ function App() {
 
   return <>
     <header className="site-header">
-      <a className="brand" href="#home" aria-label="املاک عسگری نهاوند - ASGARI HOME"><span className="brand-mark" aria-hidden="true"><svg viewBox="0 0 48 48" role="img"><path d="M7 22.5 24 8l17 14.5M13 20v20h22V20M20 40V27h8v13" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/><path d="M18 16.8 24 11.7l6 5.1" fill="none" stroke="currentColor" strokeWidth="1.4"/></svg></span><span className="brand-copy"><b>املاک عسگری</b><small>ASGARI HOME · نهاوند</small></span></a>
+      <a className="brand" href="#home" aria-label="لوگوی رسمی املاک عسگری نهاوند"><img className="brand-logo" src={`${import.meta.env.BASE_URL}asgari_logo.png`} alt="لوگوی رسمی املاک عسگری نهاوند - ASGARI HOME"/></a>
       <nav className={mobileMenu ? 'nav-links open' : 'nav-links'}>
         <a href="#listings" onClick={() => setMobileMenu(false)}>فایل‌های ملکی</a><a href="#about" onClick={() => setMobileMenu(false)}>درباره ما</a><a href="#contact" onClick={() => setMobileMenu(false)}>ارتباط با ما</a>
       </nav>
