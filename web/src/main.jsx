@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createClient } from '@supabase/supabase-js';
-import { ArrowLeft, ArrowUpLeft, Building2, Download, Home, MapPin, Menu, Search, ShieldCheck, X } from 'lucide-react';
+import { ArrowLeft, ArrowUpLeft, Building2, Download, Home, LogIn, MapPin, Menu, Search, ShieldCheck, X } from 'lucide-react';
 import { AdminDashboard, AdminLogin, CustomerTools, ThemeToggle } from './customer-tools.jsx';
 import { CircleMarker, MapContainer, Popup, TileLayer, useMapEvents } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
