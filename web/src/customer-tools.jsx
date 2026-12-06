@@ -10,6 +10,7 @@ export function CustomerTools() {
   const [rent, setRent] = useState('10000000');
   const [ratio, setRatio] = useState('30');
   const [landArea, setLandArea] = useState('200');
+  const [landPrice, setLandPrice] = useState('30000000');
   const [buildArea, setBuildArea] = useState('600');
   const [buildCost, setBuildCost] = useState('18000000');
   const [salePrice, setSalePrice] = useState('45000000');
@@ -17,8 +18,9 @@ export function CustomerTools() {
   const rentEquivalent = num(ratio) ? num(deposit) / num(ratio) : 0;
   const depositEquivalent = num(rent) * num(ratio);
   const gross = num(buildArea) * num(salePrice);
+  const landValue = num(landArea) * num(landPrice);
   const costs = num(buildArea) * num(buildCost);
-  const net = gross - costs;
+  const net = gross - costs - landValue;
   const ownerAmount = net * Math.min(100, num(ownerShare)) / 100;
   const field = (label, value, setter, hint) => <label className="tool-field">{label}<input type="text" inputMode="numeric" value={value} onChange={e => setter(e.target.value)}/>{hint && <small>{hint}</small>}</label>;
   return <section className="customer-tools" id="tools">
@@ -30,9 +32,9 @@ export function CustomerTools() {
         <p className="tool-disclaimer">این محاسبه صرفاً برآورد است؛ نرخ تبدیل در هر معامله ممکن است متفاوت باشد.</p>
       </article>
       <article className="tool-card"><div className="tool-card-heading"><span className="tool-icon"><Building2 size={22}/></span><div><h3>برآورد مشارکت در ساخت</h3><p>محاسبه اولیه ارزش فروش، هزینه ساخت و سهم طرفین</p></div></div>
-        <div className="tool-fields">{field('مساحت زمین (مترمربع)',landArea,setLandArea)}{field('زیربنای کل قابل ساخت (مترمربع)',buildArea,setBuildArea)}{field('هزینه ساخت هر متر (تومان)',buildCost,setBuildCost)}{field('قیمت فروش هر متر (تومان)',salePrice,setSalePrice)}{field('درصد سهم مالک از سود برآوردی',ownerShare,setOwnerShare)}</div>
-        <div className="tool-results"><div><small>ارزش فروش برآوردی</small><strong>{money(gross)} تومان</strong></div><div><small>هزینه ساخت برآوردی</small><strong>{money(costs)} تومان</strong></div><div><small>سود/مازاد اولیه</small><strong>{money(net)} تومان</strong></div><div><small>سهم مالک / سازنده</small><strong>{money(ownerAmount)} / {money(net-ownerAmount)} تومان</strong></div></div>
-        <p className="tool-disclaimer">برآورد ساده است و هزینه زمین، عوارض، مجوز، مالیات، خواب سرمایه و شرایط قرارداد را لحاظ نمی‌کند؛ جایگزین کارشناسی و قرارداد رسمی نیست.</p>
+        <div className="tool-fields">{field('مساحت زمین (مترمربع)',landArea,setLandArea)}{field('ارزش هر متر زمین (تومان)',landPrice,setLandPrice)}{field('زیربنای کل قابل ساخت (مترمربع)',buildArea,setBuildArea)}{field('هزینه ساخت هر متر (تومان)',buildCost,setBuildCost)}{field('قیمت فروش هر متر (تومان)',salePrice,setSalePrice)}{field('درصد سهم مالک از سود برآوردی',ownerShare,setOwnerShare)}</div>
+        <div className="tool-results"><div><small>ارزش زمین</small><strong>{money(landValue)} تومان</strong></div><div><small>ارزش فروش برآوردی</small><strong>{money(gross)} تومان</strong></div><div><small>هزینه ساخت برآوردی</small><strong>{money(costs)} تومان</strong></div><div><small>سود/مازاد اولیه پس از کسر ارزش زمین</small><strong>{money(net)} تومان</strong></div><div><small>سهم مالک / سازنده از مازاد</small><strong>{money(ownerAmount)} / {money(net-ownerAmount)} تومان</strong></div></div>
+        <p className="tool-disclaimer">برآورد ساده است و هزینه‌های عوارض، مجوز، مالیات، مشاعات، خواب سرمایه، تأمین مالی و جزئیات قرارداد را لحاظ نمی‌کند؛ جایگزین کارشناسی و قرارداد رسمی نیست.</p>
       </article>
     </div>
   </section>;
