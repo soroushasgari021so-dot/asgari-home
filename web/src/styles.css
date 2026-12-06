@@ -18,3 +18,9 @@
 .hero-image:before{content:"";position:absolute;inset:9% 13% 0 17%;background:linear-gradient(90deg,transparent 0 8%,#f8f5ed 8% 10%,transparent 10% 47%,#f8f5ed 47% 49%,transparent 49% 88%,#f8f5ed 88% 90%,transparent 90%),linear-gradient(180deg,#d9d0bd 0 15%,#f6f2e9 15% 17%,#c4b79e 17% 100%);border:1px solid #b7a887;box-shadow:0 18px 35px #493b251c;clip-path:polygon(0 13%,50% 0,100% 13%,100% 100%,0 100%)}
 .hero-image:after{content:"";position:absolute;left:29%;right:29%;top:43%;bottom:0;background:repeating-linear-gradient(90deg,#8d8068 0 2px,transparent 2px 48%),repeating-linear-gradient(180deg,transparent 0 52px,#8d8068 52px 54px);opacity:.62;border:8px solid #eee8dc;border-bottom:0}
 @media(max-width:760px){.brand-mark{width:40px;height:40px;flex-basis:40px}.brand-mark svg{width:29px;height:29px}.brand-copy b{font-size:16px}.brand-copy small{font-size:9px}}
+
+
+/* Use the exact official logo asset shared with the Android app. */
+.brand{display:flex;align-items:center;justify-content:center;gap:0;min-width:0}
+.brand-logo{display:block;width:76px;height:76px;max-width:100%;object-fit:contain;border-radius:50%;background:#050505}
+@media(max-width:760px){.brand-logo{width:62px;height:62px}}
