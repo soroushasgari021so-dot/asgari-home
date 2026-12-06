@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createClient } from '@supabase/supabase-js';
 import { ArrowLeft, ArrowUpLeft, Building2, Download, Home, MapPin, Menu, Search, ShieldCheck, X } from 'lucide-react';
@@ -134,6 +134,8 @@ function RequestForm({ onClose }) {
     elevator_status: '', storage_status: '', details: ''
   });
   const [busy, setBusy] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const submitLock = useRef(false);
   const [message, setMessage] = useState('');
   const [selectedLocation, setSelectedLocation] = useState(null);
   const isApartment = form.property_type === 'آپارتمان';
@@ -148,6 +150,7 @@ function RequestForm({ onClose }) {
   }));
   async function submit(event) {
     event.preventDefault();
+    if (submitLock.current || submitted) return;
     if (!supabase) { setMessage('اتصال وب‌سایت به سامانه هنوز تنظیم نشده است.'); return; }
     let phone = normalizeDigits(form.phone.trim()).replace(/\D/g, '');
     if (phone.startsWith('0098') && phone.length === 14) phone = '0' + phone.slice(4);
@@ -162,6 +165,7 @@ function RequestForm({ onClose }) {
     if (isRental && !form.deposit_amount.trim() && !form.monthly_rent.trim()) {
       setMessage('برای درخواست رهن و اجاره، مبلغ رهن یا اجاره را وارد کنید.'); return;
     }
+    submitLock.current = true;
     setBusy(true); setMessage('');
     const numberOrNull = value => value.trim() ? Number(normalizeDigits(value).replace(/[٬,]/g, '')) : null;
     try {
@@ -185,16 +189,11 @@ function RequestForm({ onClose }) {
         status: 'جدید'
       });
       if (error) throw error;
-      setMessage('درخواست شما با موفقیت ثبت شد. کارشناسان املاک عسگری با شما تماس می‌گیرند.');
+      setSubmitted(true);
       setSelectedLocation(null);
-      setForm({
-        customer_name: '', phone: '', applicant_role: '', request_type: 'خرید',
-        property_type: 'آپارتمان', budget: '', area: '', deposit_amount: '',
-        monthly_rent: '', floor_number: '', parking_status: '',
-        elevator_status: '', storage_status: '', details: ''
-      });
     } catch (error) {
-      setMessage('ثبت درخواست انجام نشد. لطفاً اطلاعات را بررسی و دوباره تلاش کنید.');
+      submitLock.current = false;
+      setMessage('ثبت درخواست انجام نشد. لطفاً اتصال اینترنت و اطلاعات را بررسی و دوباره تلاش کنید.');
     } finally { setBusy(false); }
   }
   const input = (label, key, props = {}) => <label>{label}<input value={form[key]} onChange={update(key)} {...props}/></label>;
@@ -204,7 +203,13 @@ function RequestForm({ onClose }) {
       <button className="icon-button close-button" onClick={onClose} aria-label="بستن"><X/></button>
       <span className="eyebrow">درخواست مشتری</span><h2>ملک موردنظرت را پیدا می‌کنیم</h2>
       <p>اطلاعات تماس و مشخصات اولیه را وارد کن تا با تو هماهنگ کنیم.</p>
-      <form onSubmit={submit} className="request-form">
+      {submitted ? <div className="request-success" role="status" aria-live="polite" tabIndex="-1">
+        <div className="request-success-icon"><ShieldCheck size={34}/></div>
+        <h3>درخواست شما با موفقیت ثبت شد</h3>
+        <p>درخواست شما به املاک عسگری رسید. کارشناسان ما برای پیگیری با شما تماس می‌گیرند.</p>
+        <strong>لطفاً درخواست را دوباره ثبت نکنید؛ ثبت مجدد لازم نیست.</strong>
+        <button type="button" className="button button-primary full" onClick={onClose}>متوجه شدم</button>
+      </div> : <form onSubmit={submit} className="request-form">
         {input('نام و نام خانوادگی', 'customer_name', { required: true, placeholder: 'نام شما' })}
         {input('شماره همراه', 'phone', { required: true, type: 'tel', inputMode: 'tel', autoComplete: 'tel', placeholder: '09123456789' })}
         <div className="form-grid">
@@ -231,8 +236,8 @@ function RequestForm({ onClose }) {
         {selectedLocation && <button type="button" className="clear-location" onClick={() => setSelectedLocation(null)}>حذف موقعیت انتخاب‌شده</button>}
         <label>توضیحات<textarea rows="3" value={form.details} onChange={update('details')} placeholder="محله یا توضیحات تکمیلی (اختیاری)"/></label>
         <button className="button button-primary full" disabled={busy}>{busy ? 'در حال ثبت…' : 'ثبت درخواست'}<ArrowLeft size={17}/></button>
-        {message && <div className="form-message" role="status">{message}</div>}
-      </form>
+        {message && <div className="form-message" role="alert">{message}</div>}
+      </form>}
     </section>
   </div>;
 }
