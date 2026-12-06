@@ -1,4 +1,4 @@
-const CACHE_NAME = 'asgari-home-shell-v2';
+const CACHE_NAME = 'asgari-home-shell-v3';
 const APP_BASE = self.registration.scope;
 const INDEX_URL = new URL('index.html', APP_BASE).toString();
 const MANIFEST_URL = new URL('manifest.webmanifest', APP_BASE).toString();
