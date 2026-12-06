@@ -261,6 +261,7 @@ function App() {
   const [reloadKey, setReloadKey] = useState(0);
   const [theme, setTheme] = useState('light');
   const [showAdminLogin, setShowAdminLogin] = useState(false);
+  const [showAdminDashboard, setShowAdminDashboard] = useState(false);
   const [adminUser, setAdminUser] = useState(null);
 
   useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
@@ -273,7 +274,7 @@ function App() {
       const user = data.session?.user;
       if (!user) return;
       const { data: membership } = await supabase.from('admin_users').select('user_id').eq('user_id', user.id).maybeSingle();
-      if (active && membership) setAdminUser(user);
+      if (active && membership) { setAdminUser(user); setShowAdminDashboard(true); }
       else if (active) await supabase.auth.signOut({ scope: 'local' });
     }
     restoreAdminSession();
@@ -330,7 +331,7 @@ function App() {
       <nav className={mobileMenu ? 'nav-links open' : 'nav-links'}>
         <a href="#listings" onClick={() => setMobileMenu(false)}>فایل‌های ملکی</a><a href="#about" onClick={() => setMobileMenu(false)}>درباره ما</a><a href="#contact" onClick={() => setMobileMenu(false)}>ارتباط با ما</a>
       </nav>
-      <div className="header-actions"><ThemeToggle theme={theme} setTheme={setTheme}/><button className="button button-outline admin-entry" onClick={() => setShowAdminLogin(true)}>{adminUser ? 'ورود به پنل' : 'ورود مدیران'} <LogIn size={15}/></button><a className="button button-outline desktop-download" href={apkUrl} target="_blank" rel="noreferrer"><Download size={16}/> دریافت اپلیکیشن</a><button className="icon-button mobile-menu" onClick={() => setMobileMenu(!mobileMenu)} aria-label="منو">{mobileMenu ? <X/> : <Menu/>}</button></div>
+      <div className="header-actions"><ThemeToggle theme={theme} setTheme={setTheme}/><button className="button button-outline admin-entry" onClick={() => adminUser ? setShowAdminDashboard(true) : setShowAdminLogin(true)}>{adminUser ? 'پنل مدیریت' : 'ورود مدیران'} <LogIn size={15}/></button><a className="button button-outline desktop-download" href={apkUrl} target="_blank" rel="noreferrer"><Download size={16}/> دریافت اپلیکیشن</a><button className="icon-button mobile-menu" onClick={() => setMobileMenu(!mobileMenu)} aria-label="منو">{mobileMenu ? <X/> : <Menu/>}</button></div>
     </header>
 
     <main id="home">
@@ -377,8 +378,8 @@ function App() {
 
     <footer id="contact"><div className="footer-brand"><b>ASGARI HOME</b><span>املاک عسگری نهاوند</span></div><p>خرید، فروش، رهن و اجاره ملک با همراهی املاک عسگری</p><a href="https://t.me/amlak_asgari" target="_blank" rel="noreferrer">ارتباط از طریق تلگرام</a><small>© {new Date().getFullYear()} ASGARI HOME. تمامی حقوق محفوظ است.</small></footer>
     {showRequest && <RequestForm onClose={() => setShowRequest(false)}/>}
-    {showAdminLogin && <AdminLogin supabase={supabase} onClose={() => setShowAdminLogin(false)} onLogin={user => { setAdminUser(user); setShowAdminLogin(false); }}/>}
-    {adminUser && <AdminDashboard supabase={supabase} user={adminUser} onClose={() => setAdminUser(null)} onLogout={async () => { await supabase.auth.signOut({ scope: 'local' }); setAdminUser(null); }}/>}
+    {showAdminLogin && <AdminLogin supabase={supabase} onClose={() => setShowAdminLogin(false)} onLogin={user => { setAdminUser(user); setShowAdminLogin(false); setShowAdminDashboard(true); }}/>}
+    {adminUser && showAdminDashboard && <AdminDashboard supabase={supabase} user={adminUser} onClose={() => setShowAdminDashboard(false)} onLogout={async () => { await supabase.auth.signOut({ scope: 'local' }); setAdminUser(null); setShowAdminDashboard(false); }}/>}
     {selectedListing && <ListingDetails item={selectedListing} onClose={() => setSelectedListing(null)}/>}
   </>;
 }
