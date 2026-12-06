@@ -149,6 +149,13 @@ function RequestForm({ onClose }) {
   async function submit(event) {
     event.preventDefault();
     if (!supabase) { setMessage('اتصال وب‌سایت به سامانه هنوز تنظیم نشده است.'); return; }
+    let phone = normalizeDigits(form.phone.trim()).replace(/\\D/g, '');
+    if (phone.startsWith('0098') && phone.length === 14) phone = '0' + phone.slice(4);
+    else if (phone.startsWith('98') && phone.length === 12) phone = '0' + phone.slice(2);
+    if (!/^09\\d{9}$/.test(phone)) { setMessage('شماره همراه معتبر نیست؛ شماره را به شکل ۰۹۱۲۳۴۵۶۷۸۹ وارد کنید.'); return; }
+    const numericValues = [form.area, form.budget, form.deposit_amount, form.monthly_rent, form.floor_number].filter(value => value.trim());
+    if (numericValues.some(value => { const parsed = Number(normalizeDigits(value).replace(/[٬,\\s]/g, '')); return !Number.isFinite(parsed) || parsed < 0; })) { setMessage('لطفاً مبلغ‌ها، متراژ و طبقه را فقط با عدد صفر یا بزرگ‌تر وارد کنید.'); return; }
+    if (form.area.trim() && Number(normalizeDigits(form.area).replace(/[٬,\\s]/g, '')) < 1) { setMessage('متراژ باید حداقل یک متر باشد.'); return; }
     if (!form.applicant_role || !form.parking_status || !form.storage_status || (isApartment && !form.elevator_status)) {
       setMessage('لطفاً مالک یا مستأجر بودن و وضعیت امکانات ملک را مشخص کنید.'); return;
     }
@@ -160,7 +167,7 @@ function RequestForm({ onClose }) {
     try {
       const { error } = await supabase.from('property_requests').insert({
         customer_name: form.customer_name.trim(),
-        phone: normalizeDigits(form.phone.trim()),
+        phone,
         applicant_role: form.applicant_role,
         request_type: form.request_type,
         budget: isRental ? null : numberOrNull(form.budget),
@@ -199,16 +206,16 @@ function RequestForm({ onClose }) {
       <p>اطلاعات تماس و مشخصات اولیه را وارد کن تا با تو هماهنگ کنیم.</p>
       <form onSubmit={submit} className="request-form">
         {input('نام و نام خانوادگی', 'customer_name', { required: true, placeholder: 'نام شما' })}
-        {input('شماره همراه', 'phone', { required: true, inputMode: 'tel', minLength: 10, placeholder: '09xxxxxxxxx' })}
+        {input('شماره همراه', 'phone', { required: true, type: 'tel', inputMode: 'tel', autoComplete: 'tel', placeholder: '09123456789' })}
         <div className="form-grid">
           {select('وضعیت متقاضی', 'applicant_role', ['مالک', 'مستاجر'])}
           {select('نوع درخواست', 'request_type', ['خرید', 'رهن و اجاره'])}
           {select('نوع ملک', 'property_type', ['آپارتمان', 'خانه', 'زمین', 'مغازه تجاری', 'باغ', 'سایر'])}
-          {input('متراژ (متر)', 'area', { type: 'number', min: 1 })}
-          {isApartment && input('طبقه', 'floor_number', { type: 'number', min: 0 })}
+          {input('متراژ (متر)', 'area', { type: 'text', inputMode: 'numeric', placeholder: 'مثلاً ۱۲۰' })}
+          {isApartment && input('طبقه', 'floor_number', { type: 'text', inputMode: 'numeric', placeholder: 'مثلاً ۲' })}
           {isRental
-            ? <>{input('مبلغ رهن (تومان)', 'deposit_amount', { type: 'number', min: 0 })}{input('اجاره ماهانه (تومان)', 'monthly_rent', { type: 'number', min: 0 })}</>
-            : input('بودجه (تومان)', 'budget', { type: 'number', min: 0 })}
+            ? <>{input('مبلغ رهن (تومان)', 'deposit_amount', { type: 'text', inputMode: 'numeric', placeholder: 'مبلغ رهن' })}{input('اجاره ماهانه (تومان)', 'monthly_rent', { type: 'text', inputMode: 'numeric', placeholder: 'اجاره ماهانه' })}</>
+            : input('بودجه (تومان)', 'budget', { type: 'text', inputMode: 'numeric', placeholder: 'بودجه موردنظر' })}
           {select('پارکینگ', 'parking_status', facilityOptions)}
           {isApartment && select('آسانسور', 'elevator_status', facilityOptions)}
           {select('انباری', 'storage_status', facilityOptions)}
@@ -245,8 +252,11 @@ function App() {
   const [showRequest, setShowRequest] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
   const [selectedListing, setSelectedListing] = useState(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
+    setLoading(true);
+    setError('');
     let active = true;
     async function load() {
       if (!supabase) { setError('اتصال به پایگاه داده هنوز پیکربندی نشده است.'); setLoading(false); return; }
@@ -261,7 +271,7 @@ function App() {
     }
     load();
     return () => { active = false; };
-  }, []);
+  }, [reloadKey]);
 
   const propertyTypes = useMemo(() => [...new Set(listings.map(item => item.property_type).filter(Boolean))].sort(), [listings]);
   const neighborhoods = useMemo(() => [...new Set(listings.map(item => item.neighborhood).filter(Boolean))].sort(), [listings]);
@@ -323,11 +333,11 @@ function App() {
           <label>حداکثر مبلغ (تومان)<input type="text" inputMode="numeric" value={maxPrice} onChange={e => setMaxPrice(e.target.value)} placeholder="حداکثر"/></label>
           <button type="button" className="clear-filters" onClick={() => {setQuery('');setCategory('همه');setPropertyType('همه');setNeighborhood('همه');setMinArea('');setMaxArea('');setMinPrice('');setMaxPrice('');}}>پاک‌کردن فیلترها</button>
         </div>
-        <p className="filter-hint">در آگهی‌های فروش، مبلغ فروش و در رهن و اجاره، اجاره ماهانه مبنای فیلتر مبلغ است.</p>
+        <p className="filter-hint">در فروش، مبلغ فروش و در رهن و اجاره، اجاره ماهانه مبناست؛ اگر اجاره ثبت نشده باشد، مبلغ رهن ملاک قرار می‌گیرد.</p>
       </section>
 
       <section className="listings-section" id="listings"><div className="section-heading"><div><span className="eyebrow">فایل‌های املاک عسگری</span><h2>فرصت‌های ملکی منتخب</h2><p>فایل‌های منتشرشده را بررسی کن و برای اطلاعات بیشتر با ما در ارتباط باش.</p></div><span className="result-count">{loading ? '…' : `${money(filtered.length)} فایل`}</span></div>
-        {loading ? <div className="empty-state">در حال دریافت فایل‌های ملکی…</div> : error ? <div className="empty-state">{error}</div> : filtered.length ? <div className="listing-grid">{filtered.map(item => <ListingCard key={item.id} item={item} onOpen={setSelectedListing}/>)}</div> : <div className="empty-state"><Building2 size={32}/><b>فایلی مطابق جستجوی شما پیدا نشد</b><span>عبارت دیگری جستجو کنید یا درخواست ملک ثبت کنید.</span><button className="button button-primary" onClick={() => setShowRequest(true)}>ثبت درخواست ملک</button></div>}
+        {loading ? <div className="empty-state">در حال دریافت فایل‌های ملکی…</div> : error ? <div className="empty-state"><b>{error}</b><button type="button" className="button button-light" onClick={() => setReloadKey(value => value + 1)}>تلاش دوباره</button></div> : filtered.length ? <div className="listing-grid">{filtered.map(item => <ListingCard key={item.id} item={item} onOpen={setSelectedListing}/>)}</div> : <div className="empty-state"><Building2 size={32}/><b>فایلی مطابق جستجوی شما پیدا نشد</b><span>عبارت دیگری جستجو کنید یا درخواست ملک ثبت کنید.</span><button className="button button-primary" onClick={() => setShowRequest(true)}>ثبت درخواست ملک</button></div>}
       </section>
 
       {!loading && !error && <PublicListingsMap listings={filtered}/>}
