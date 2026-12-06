@@ -28,6 +28,16 @@ function normalizeDigits(value) {
     .replace(/[٠-٩]/g, digit => String(arabic.indexOf(digit)));
 }
 
+function normalizeSearchText(value) {
+  return String(value ?? '')
+    .replace(/[يى]/g, 'ی')
+    .replace(/ك/g, 'ک')
+    .replace(/[\u200c\u200f\u200e]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLocaleLowerCase('fa');
+}
+
 function ListingCard({ item, onOpen }) {
   const image = Array.isArray(item.image_urls) ? item.image_urls[0] : '';
   const category = item.category || item.deal_type || '';
@@ -261,8 +271,8 @@ function App() {
     return Number.isFinite(parsed) ? parsed : null;
   };
   const filtered = useMemo(() => listings.filter(item => {
-    const text = `${item.title || ''} ${item.neighborhood || ''} ${item.property_type || ''}`;
-    const matchesText = text.toLocaleLowerCase('fa').includes(query.trim().toLocaleLowerCase('fa'));
+    const text = normalizeSearchText(`${item.title || ''} ${item.neighborhood || ''} ${item.property_type || ''} ${item.description || ''} ${item.file_code || ''}`);
+    const matchesText = text.includes(normalizeSearchText(query));
     const itemCategory = item.category || item.deal_type || '';
     const areaValue = toNumber(item.area ?? item.area_m2);
     const priceValue = toNumber(itemCategory === 'فروش'
@@ -272,10 +282,10 @@ function App() {
       && (category === 'همه' || itemCategory === category)
       && (propertyType === 'همه' || item.property_type === propertyType)
       && (neighborhood === 'همه' || item.neighborhood === neighborhood)
-      && (!minArea || (areaValue !== null && areaValue >= Number(minArea)))
-      && (!maxArea || (areaValue !== null && areaValue <= Number(maxArea)))
-      && (!minPrice || (priceValue !== null && priceValue >= Number(minPrice)))
-      && (!maxPrice || (priceValue !== null && priceValue <= Number(maxPrice)));
+      && (!minArea || (areaValue !== null && areaValue >= toNumber(minArea)))
+      && (!maxArea || (areaValue !== null && areaValue <= toNumber(maxArea)))
+      && (!minPrice || (priceValue !== null && priceValue >= toNumber(minPrice)))
+      && (!maxPrice || (priceValue !== null && priceValue <= toNumber(maxPrice)));
   }), [listings, query, category, propertyType, neighborhood, minArea, maxArea, minPrice, maxPrice]);
 
   return <>
@@ -307,10 +317,10 @@ function App() {
         <div className="advanced-filters">
           <label>نوع ملک<select value={propertyType} onChange={e => setPropertyType(e.target.value)}><option value="همه">همه انواع</option>{propertyTypes.map(value => <option key={value} value={value}>{value}</option>)}</select></label>
           <label>محله<select value={neighborhood} onChange={e => setNeighborhood(e.target.value)}><option value="همه">همه محله‌ها</option>{neighborhoods.map(value => <option key={value} value={value}>{value}</option>)}</select></label>
-          <label>حداقل متراژ<input type="number" min="0" inputMode="numeric" value={minArea} onChange={e => setMinArea(e.target.value)} placeholder="مثلاً ۸۰"/></label>
-          <label>حداکثر متراژ<input type="number" min="0" inputMode="numeric" value={maxArea} onChange={e => setMaxArea(e.target.value)} placeholder="مثلاً ۱۵۰"/></label>
-          <label>حداقل مبلغ (تومان)<input type="number" min="0" inputMode="numeric" value={minPrice} onChange={e => setMinPrice(e.target.value)} placeholder="حداقل"/></label>
-          <label>حداکثر مبلغ (تومان)<input type="number" min="0" inputMode="numeric" value={maxPrice} onChange={e => setMaxPrice(e.target.value)} placeholder="حداکثر"/></label>
+          <label>حداقل متراژ<input type="text" inputMode="numeric" value={minArea} onChange={e => setMinArea(e.target.value)} placeholder="مثلاً ۸۰"/></label>
+          <label>حداکثر متراژ<input type="text" inputMode="numeric" value={maxArea} onChange={e => setMaxArea(e.target.value)} placeholder="مثلاً ۱۵۰"/></label>
+          <label>حداقل مبلغ (تومان)<input type="text" inputMode="numeric" value={minPrice} onChange={e => setMinPrice(e.target.value)} placeholder="حداقل"/></label>
+          <label>حداکثر مبلغ (تومان)<input type="text" inputMode="numeric" value={maxPrice} onChange={e => setMaxPrice(e.target.value)} placeholder="حداکثر"/></label>
           <button type="button" className="clear-filters" onClick={() => {setQuery('');setCategory('همه');setPropertyType('همه');setNeighborhood('همه');setMinArea('');setMaxArea('');setMinPrice('');setMaxPrice('');}}>پاک‌کردن فیلترها</button>
         </div>
         <p className="filter-hint">در آگهی‌های فروش، مبلغ فروش و در رهن و اجاره، اجاره ماهانه مبنای فیلتر مبلغ است.</p>
