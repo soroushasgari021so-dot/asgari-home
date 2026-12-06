@@ -149,13 +149,13 @@ function RequestForm({ onClose }) {
   async function submit(event) {
     event.preventDefault();
     if (!supabase) { setMessage('اتصال وب‌سایت به سامانه هنوز تنظیم نشده است.'); return; }
-    let phone = normalizeDigits(form.phone.trim()).replace(/\\D/g, '');
+    let phone = normalizeDigits(form.phone.trim()).replace(/\D/g, '');
     if (phone.startsWith('0098') && phone.length === 14) phone = '0' + phone.slice(4);
     else if (phone.startsWith('98') && phone.length === 12) phone = '0' + phone.slice(2);
-    if (!/^09\\d{9}$/.test(phone)) { setMessage('شماره همراه معتبر نیست؛ شماره را به شکل ۰۹۱۲۳۴۵۶۷۸۹ وارد کنید.'); return; }
+    if (!/^09\d{9}$/.test(phone)) { setMessage('شماره همراه معتبر نیست؛ شماره را به شکل ۰۹۱۲۳۴۵۶۷۸۹ وارد کنید.'); return; }
     const numericValues = [form.area, form.budget, form.deposit_amount, form.monthly_rent, form.floor_number].filter(value => value.trim());
-    if (numericValues.some(value => { const parsed = Number(normalizeDigits(value).replace(/[٬,\\s]/g, '')); return !Number.isFinite(parsed) || parsed < 0; })) { setMessage('لطفاً مبلغ‌ها، متراژ و طبقه را فقط با عدد صفر یا بزرگ‌تر وارد کنید.'); return; }
-    if (form.area.trim() && Number(normalizeDigits(form.area).replace(/[٬,\\s]/g, '')) < 1) { setMessage('متراژ باید حداقل یک متر باشد.'); return; }
+    if (numericValues.some(value => { const parsed = Number(normalizeDigits(value).replace(/[٬,\s]/g, '')); return !Number.isFinite(parsed) || parsed < 0; })) { setMessage('لطفاً مبلغ‌ها، متراژ و طبقه را فقط با عدد صفر یا بزرگ‌تر وارد کنید.'); return; }
+    if (form.area.trim() && Number(normalizeDigits(form.area).replace(/[٬,\s]/g, '')) < 1) { setMessage('متراژ باید حداقل یک متر باشد.'); return; }
     if (!form.applicant_role || !form.parking_status || !form.storage_status || (isApartment && !form.elevator_status)) {
       setMessage('لطفاً مالک یا مستأجر بودن و وضعیت امکانات ملک را مشخص کنید.'); return;
     }
