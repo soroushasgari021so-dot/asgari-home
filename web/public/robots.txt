@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://soroushasgari021so-dot.github.io/asgari-home/sitemap.xml
