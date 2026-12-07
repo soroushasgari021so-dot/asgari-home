@@ -101,3 +101,12 @@
 :root[data-theme="dark"] .local-seo-grid article{background:#24231f}
 @media(max-width:1250px){.local-seo-section{margin-left:5.5%;margin-right:5.5%}}
 @media(max-width:760px){.local-seo-section{margin-bottom:55px}.local-seo-section>h2{font-size:20px}.local-seo-intro{font-size:11px}.local-seo-grid{grid-template-columns:1fr;gap:10px}.local-seo-grid article{padding:16px}}
+
+
+.local-seo-links{margin:28px 0;padding:20px;background:#fff;border:1px solid var(--line)}
+.local-seo-links h3{margin:0 0 12px;font-size:15px;color:var(--ink)}
+.local-seo-links>div{display:flex;flex-wrap:wrap;gap:9px}
+.local-seo-links a{display:inline-flex;padding:8px 12px;border:1px solid #e5dcc8;color:#76591e;font-size:11px;line-height:1.8}
+.local-seo-links a:hover{background:#f5f0e4;border-color:#c7a34b}
+:root[data-theme="dark"] .local-seo-links{background:#24231f}
+@media(max-width:760px){.local-seo-links{padding:15px}.local-seo-links>div{display:grid;grid-template-columns:1fr 1fr}.local-seo-links a{font-size:10px;padding:8px}}
