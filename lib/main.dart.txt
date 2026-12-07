@@ -4349,13 +4349,16 @@ class _PropertyRequestPageState extends State<PropertyRequestPage> {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('نام و شماره تماس الزامی است.')));
       return;
     }
-    var normalizedPhone = normalizeDigits(phone.text.trim()).replaceAll(RegExp(r'\\D'), '');
+    var normalizedPhone = normalizeDigits(phone.text.trim()).replaceAll(RegExp(r'\D'), '');
     if (normalizedPhone.startsWith('0098') && normalizedPhone.length == 14) {
-      normalizedPhone = '0${normalizedPhone.substring(4)}';
+      normalizedPhone = '0\${normalizedPhone.substring(4)}';
     } else if (normalizedPhone.startsWith('98') && normalizedPhone.length == 12) {
-      normalizedPhone = '0${normalizedPhone.substring(2)}';
+      normalizedPhone = '0\${normalizedPhone.substring(2)}';
     }
-    if (!RegExp(r'^09\\d{9}
+    if (!RegExp(r'^09\d{9}$').hasMatch(normalizedPhone)) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('شماره همراه معتبر نیست؛ شماره را به شکل ۰۹۱۲۳۴۵۶۷۸۹ وارد کنید.')));
+      return;
+    }
     if (applicantRole == null) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('ابتدا مشخص کنید مالک هستید یا مستاجر.')));
       return;
