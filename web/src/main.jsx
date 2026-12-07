@@ -215,7 +215,7 @@ function RequestForm({ onClose }) {
         {input('شماره همراه', 'phone', { required: true, type: 'tel', inputMode: 'tel', autoComplete: 'tel', placeholder: '09123456789' })}
         <div className="form-grid">
           {select('وضعیت متقاضی', 'applicant_role', ['مالک', 'مستاجر'])}
-          {select('نوع درخواست', 'request_type', ['خرید', 'رهن و اجاره'])}
+          {select('نوع درخواست', 'request_type', ['خرید', 'فروش', 'رهن و اجاره'])}
           {select('نوع ملک', 'property_type', ['آپارتمان', 'خانه', 'زمین', 'مغازه تجاری', 'باغ', 'سایر'])}
           {input('متراژ (متر)', 'area', { type: 'text', inputMode: 'numeric', placeholder: 'مثلاً ۱۲۰' })}
           {isApartment && input('طبقه', 'floor_number', { type: 'text', inputMode: 'numeric', placeholder: 'مثلاً ۲' })}
