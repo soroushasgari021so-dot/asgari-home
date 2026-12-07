@@ -67,8 +67,11 @@ function ListingCard({ item, onOpen }) {
 
 
 function ListingDetails({ item, onClose }) {
+  const [activeImage, setActiveImage] = useState(0);
+  useEffect(() => setActiveImage(0), [item?.id]);
   if (!item) return null;
-  const image = Array.isArray(item.image_urls) ? item.image_urls[0] : '';
+  const images = Array.isArray(item.image_urls) ? item.image_urls.filter(Boolean) : [];
+  const image = images[activeImage] || images[0] || '';
   const category = item.category || item.deal_type || 'ملک';
   const area = item.area ?? item.area_m2;
   const price = item.display_price || (category === 'فروش'
@@ -78,6 +81,7 @@ function ListingDetails({ item, onClose }) {
     <section className="listing-details-modal" role="dialog" aria-modal="true" aria-label="جزئیات ملک">
       <button className="icon-button close-button" onClick={onClose} aria-label="بستن"><X/></button>
       {image ? <img className="details-image" src={image} alt={item.title || 'تصویر ملک'} /> : <div className="details-image details-image-placeholder"><Building2 size={42}/><span>تصویر ملک</span></div>}
+      {images.length > 1 && <div className="details-gallery-thumbs" aria-label="تصاویر بیشتر ملک">{images.map((url,index)=><button type="button" key={url+'-'+index} className={activeImage===index?'active':''} onClick={()=>setActiveImage(index)} aria-label={'نمایش تصویر '+(index+1)}><img src={url} alt="" loading="lazy"/></button>)}</div>}
       <div className="details-body">
         <span className="deal-tag details-tag">{category}</span>
         <h2>{item.title || 'فایل ملکی املاک عسگری'}</h2>
