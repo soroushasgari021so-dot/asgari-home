@@ -109,22 +109,36 @@ export function AdminDashboard({ supabase, user, onClose, onLogout }) {
   }
   async function deleteListingImage(image){
     if(!window.confirm('این تصویر از فایل حذف شود؟'))return;
-    const original=listingImages[image.listing_id]||[];
-    const remaining=original.filter(item=>item.id!==image.id).map((item,index)=>({...item,sort_order:index}));
+    const original=[...(listingImages[image.listing_id]||[])];
+    const remaining=original.filter(item=>item.id!==image.id);
+    const restoreOrder=async()=>Promise.all(original.map((item,order)=>supabase.from('listing_images').update({sort_order:order}).eq('id',item.id)));
     try{
+      const orderResults=await Promise.all(remaining.map((item,order)=>supabase.from('listing_images').update({sort_order:order}).eq('id',item.id)));
+      if(orderResults.some(result=>result.error)){
+        const rollback=await restoreOrder();
+        setMessage(rollback.some(result=>result.error)?'مرتب‌سازی تصاویر ناموفق بود و بازگردانی کامل نشد؛ بررسی مدیر لازم است.':'حذف تصویر انجام نشد؛ ترتیب قبلی حفظ شد.');
+        return;
+      }
       const galleryResult=await supabase.from('public_listings').update({image_urls:remaining.map(item=>item.image_url)}).eq('id',image.listing_id);
-      if(galleryResult.error)throw galleryResult.error;
+      if(galleryResult.error){
+        const rollback=await restoreOrder();
+        setMessage(rollback.some(result=>result.error)?'همگام‌سازی گالری ناموفق بود و بازگردانی ترتیب کامل نشد؛ بررسی مدیر لازم است.':'به‌روزرسانی گالری عمومی انجام نشد؛ ترتیب قبلی حفظ شد.');
+        return;
+      }
       const {error}=await supabase.from('listing_images').delete().eq('id',image.id);
       if(error){
-        const rollback=await supabase.from('public_listings').update({image_urls:original.map(item=>item.image_url)}).eq('id',image.listing_id);
-        setMessage(rollback.error?'حذف تصویر ناموفق بود و بازگردانی گالری نیز نیازمند بررسی مدیر است.':'حذف تصویر انجام نشد؛ گالری قبلی بازگردانی شد.');
+        const [rollbackOrder,rollbackGallery]=await Promise.all([
+          restoreOrder(),
+          supabase.from('public_listings').update({image_urls:original.map(item=>item.image_url)}).eq('id',image.listing_id)
+        ]);
+        setMessage(rollbackOrder.some(result=>result.error)||rollbackGallery.error?'حذف تصویر ناموفق بود و بازگردانی کامل نشد؛ بررسی مدیر لازم است.':'حذف تصویر انجام نشد؛ گالری قبلی بازگردانی شد.');
         return;
       }
       const marker='/storage/v1/object/public/property-images/';
       const path=image.image_url.includes(marker)?decodeURIComponent(image.image_url.split(marker)[1].split('?')[0]):null;
       let cleanupFailed=false;
       if(path){const storageResult=await supabase.storage.from('property-images').remove([path]);cleanupFailed=!!storageResult.error;}
-      setListingImages(current=>({...current,[image.listing_id]:remaining}));
+      setListingImages(current=>({...current,[image.listing_id]:remaining.map((item,order)=>({...item,sort_order:order}))}));
       setMessage(cleanupFailed?'تصویر از گالری حذف شد اما پاک‌سازی فایل ذخیره‌سازی نیازمند بررسی است.':'تصویر حذف شد.');
     }catch(error){setMessage('در حذف تصویر خطای غیرمنتظره رخ داد؛ وضعیت گالری را دوباره بررسی کنید.');}
   }
