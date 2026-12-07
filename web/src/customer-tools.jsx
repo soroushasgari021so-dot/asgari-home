@@ -8,15 +8,15 @@ const money = value => new Intl.NumberFormat('fa-IR').format(Math.round(value ||
 export function CustomerTools() {
   const [deposit, setDeposit] = useState('300000000');
   const [rent, setRent] = useState('10000000');
-  const [ratio, setRatio] = useState('30');
+  const [ratio, setRatio] = useState('30000000');
   const [landArea, setLandArea] = useState('200');
   const [landPrice, setLandPrice] = useState('30000000');
   const [buildArea, setBuildArea] = useState('600');
   const [buildCost, setBuildCost] = useState('18000000');
   const [salePrice, setSalePrice] = useState('45000000');
   const [ownerShare, setOwnerShare] = useState('45');
-  const rentEquivalent = num(ratio) ? num(deposit) / num(ratio) : 0;
-  const depositEquivalent = num(rent) * num(ratio);
+  const rentEquivalent = num(ratio) ? num(deposit) * 1000000 / num(ratio) : 0;
+  const depositEquivalent = num(ratio) ? num(rent) * num(ratio) / 1000000 : 0;
   const gross = num(buildArea) * num(salePrice);
   const landValue = num(landArea) * num(landPrice);
   const costs = num(buildArea) * num(buildCost);
@@ -27,7 +27,7 @@ export function CustomerTools() {
     <div className="section-heading"><div><span className="eyebrow">ابزارهای کاربردی مشتریان</span><h2>محاسبه و تصمیم‌گیری آسان‌تر</h2><p>ابزارهای اولیه برای برآورد هزینه‌ها و بررسی گزینه‌های ملکی</p></div></div>
     <div className="tools-grid">
       <article className="tool-card"><div className="tool-card-heading"><span className="tool-icon"><Calculator size={22}/></span><div><h3>تبدیل رهن و اجاره</h3><p>محاسبه معادل تقریبی رهن و اجاره با نرخ دلخواه</p></div></div>
-        <div className="tool-fields">{field('مبلغ رهن (تومان)',deposit,setDeposit)}{field('اجاره ماهانه (تومان)',rent,setRent)}{field('هر یک میلیون رهن معادل چند تومان اجاره؟',ratio,setRatio,'نرخ تبدیل قابل تغییر است و به توافق طرفین بستگی دارد.')}</div>
+        <div className="tool-fields">{field('مبلغ رهن (تومان)',deposit,setDeposit)}{field('اجاره ماهانه (تومان)',rent,setRent)}{field('مبلغ رهن معادل یک میلیون تومان اجاره ماهانه (تومان)',ratio,setRatio,'مثلاً نرخ ۳۰٬۰۰۰٬۰۰۰ یعنی هر یک میلیون تومان اجاره ماهانه معادل ۳۰ میلیون تومان رهن است.')}</div>
         <div className="tool-results"><div><small>اجاره معادل مبلغ رهن</small><strong>{money(rentEquivalent)} تومان در ماه</strong></div><div><small>رهن معادل اجاره واردشده</small><strong>{money(depositEquivalent)} تومان</strong></div></div>
         <p className="tool-disclaimer">این محاسبه صرفاً برآورد است؛ نرخ تبدیل در هر معامله ممکن است متفاوت باشد.</p>
       </article>
