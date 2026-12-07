@@ -392,6 +392,17 @@ function App() {
             <p>برای بررسی زمین، باغ یا مغازه تجاری، نوع کاربری، مدارک و شرایط ملک اهمیت زیادی دارد. مشخصات هر فایل را جداگانه بررسی کنید؛ اطلاعات درج‌شده در سایت جایگزین استعلام‌های قانونی و بررسی مدارک پیش از معامله نیست.</p>
           </article>
         </div>
+        <nav className="local-seo-links" aria-label="راهنماهای تخصصی املاک نهاوند">
+          <h3>راهنمای تخصصی خرید، فروش و اجاره در نهاوند</h3>
+          <div>
+            <a href="./guide/buy-house.html">خرید خانه و آپارتمان در نهاوند</a>
+            <a href="./guide/rent-house.html">رهن و اجاره خانه در نهاوند</a>
+            <a href="./guide/rent-apartment.html">اجاره آپارتمان در نهاوند</a>
+            <a href="./guide/buy-land.html">خرید زمین و باغ در نهاوند</a>
+            <a href="./guide/commercial.html">خرید و اجاره مغازه در نهاوند</a>
+            <a href="./guide/sell-property.html">فروش ملک در نهاوند</a>
+          </div>
+        </nav>
         <div className="local-seo-faq">
           <h3>پرسش‌های متداول درباره جستجوی ملک در نهاوند</h3>
           <details>
