@@ -81,3 +81,23 @@
 :root[data-theme="dark"] .admin-record{background:#24231f}
 @media(max-width:1250px){.customer-tools{margin-left:5.5%;margin-right:5.5%}}
 @media(max-width:760px){.tools-grid{grid-template-columns:1fr}.customer-tools{margin-bottom:55px}.tool-card{padding:17px}.tool-fields{grid-template-columns:1fr}.admin-entry{font-size:9px;padding:8px}.admin-dashboard{padding:13px}.admin-dashboard-header{align-items:flex-start;flex-direction:column}.admin-actions{width:100%;justify-content:flex-end}.admin-tabs{overflow:auto}.admin-tabs button{white-space:nowrap}.admin-record-title{align-items:flex-start}}
+
+
+/* Search-friendly local information, written for visitors rather than keyword stuffing. */
+.local-seo-section{max-width:1180px;margin:0 auto 82px;padding:34px 0;border-top:1px solid var(--line)}
+.local-seo-section>h2{font-size:25px;line-height:1.8;margin:9px 0 10px;color:var(--ink)}
+.local-seo-intro{max-width:850px;color:var(--muted);font-size:13px;line-height:2.2;margin:0 0 25px}
+.local-seo-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.local-seo-grid article{background:#fff;border:1px solid var(--line);padding:20px;min-width:0}
+.local-seo-grid h3,.local-seo-faq h3{font-size:14px;line-height:1.9;margin:0 0 8px;color:var(--ink)}
+.local-seo-grid p,.local-seo-faq details p{font-size:11px;line-height:2.2;color:var(--muted);margin:0}
+.local-seo-faq{margin-top:30px}
+.local-seo-faq>h3{font-size:17px;margin-bottom:12px}
+.local-seo-faq details{border-top:1px solid var(--line);padding:13px 2px}
+.local-seo-faq details:last-child{border-bottom:1px solid var(--line)}
+.local-seo-faq summary{font-size:12px;font-weight:700;color:var(--ink);cursor:pointer}
+.local-seo-faq details p{padding:10px 0 0}
+.local-seo-link{display:inline-flex;align-items:center;gap:8px;margin-top:22px;color:var(--gold-dark);font-size:12px;font-weight:700}
+:root[data-theme="dark"] .local-seo-grid article{background:#24231f}
+@media(max-width:1250px){.local-seo-section{margin-left:5.5%;margin-right:5.5%}}
+@media(max-width:760px){.local-seo-section{margin-bottom:55px}.local-seo-section>h2{font-size:20px}.local-seo-intro{font-size:11px}.local-seo-grid{grid-template-columns:1fr;gap:10px}.local-seo-grid article{padding:16px}}
