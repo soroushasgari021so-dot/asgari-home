@@ -4352,9 +4352,9 @@ class _PropertyRequestPageState extends State<PropertyRequestPage> {
     var normalizedPhone = normalizeDigits(phone.text.trim())
         .replaceAll(' ', '').replaceAll('-', '').replaceAll('(', '').replaceAll(')', '').replaceAll('+', '');
     if (normalizedPhone.startsWith('0098') && normalizedPhone.length == 14) {
-      normalizedPhone = '0' + normalizedPhone.substring(4);
+      normalizedPhone = '0${normalizedPhone.substring(4)}';
     } else if (normalizedPhone.startsWith('98') && normalizedPhone.length == 12) {
-      normalizedPhone = '0' + normalizedPhone.substring(2);
+      normalizedPhone = '0${normalizedPhone.substring(2)}';
     }
     if (normalizedPhone.length != 11 || !normalizedPhone.startsWith('09')) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('شماره همراه معتبر نیست؛ شماره را به شکل ۰۹۱۲۳۴۵۶۷۸۹ وارد کنید.')));
