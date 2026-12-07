@@ -4244,7 +4244,7 @@ class RentConvertPage extends StatefulWidget {
 class _RentConvertPageState extends State<RentConvertPage> {
   final deposit = TextEditingController();
   final rent = TextEditingController();
-  final rate = TextEditingController(text: '۳٬۰۰۰٬۰۰۰');
+  final rate = TextEditingController(text: '۳۰٬۰۰۰٬۰۰۰');
   num? equivalent;
   @override
   void initState() {
@@ -4258,16 +4258,16 @@ class _RentConvertPageState extends State<RentConvertPage> {
   void calculate() {
     final d=n(deposit) ?? 0, r=n(rent) ?? 0, k=n(rate);
     if (k == null || k <= 0) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('نرخ تبدیل معتبر وارد کنید.'))); return; }
-    setState(() => equivalent = d + (r * 1000000 / k));
+    setState(() => equivalent = d + (r * k / 1000000));
   }
   @override
   Widget build(BuildContext context) => Directionality(textDirection: TextDirection.rtl, child: Scaffold(
     appBar: AppBar(title: const Text('ماشین‌حساب رهن و اجاره')),
     body: ListView(padding: const EdgeInsets.all(16), children: [
-      const Text('مبالغ را به تومان وارد کنید. نرخ تبدیل، مبلغ رهن معادل یک میلیون تومان اجاره ماهانه است.'), const SizedBox(height: 14),
+      const Text('مبالغ را به تومان وارد کنید. نرخ تبدیل، مبلغ رهن معادل یک میلیون تومان اجاره ماهانه است؛ مثلاً ۳۰ میلیون یعنی هر یک میلیون اجاره ماهانه، ۳۰ میلیون تومان رهن.'), const SizedBox(height: 14),
       TextField(controller: deposit, keyboardType: TextInputType.number, inputFormatters: [ThousandsSeparatorInputFormatter()], decoration: const InputDecoration(labelText: 'مبلغ رهن (تومان)')),
       const SizedBox(height: 12), TextField(controller: rent, keyboardType: TextInputType.number, inputFormatters: [ThousandsSeparatorInputFormatter()], decoration: const InputDecoration(labelText: 'اجاره ماهانه (تومان)')),
-      const SizedBox(height: 12), TextField(controller: rate, keyboardType: TextInputType.number, inputFormatters: [ThousandsSeparatorInputFormatter()], decoration: const InputDecoration(labelText: 'نرخ تبدیل؛ رهن معادل یک میلیون اجاره')),
+      const SizedBox(height: 12), TextField(controller: rate, keyboardType: TextInputType.number, inputFormatters: [ThousandsSeparatorInputFormatter()], decoration: const InputDecoration(labelText: 'مبلغ رهن معادل یک میلیون تومان اجاره ماهانه')),
       const SizedBox(height: 16), FilledButton(style: FilledButton.styleFrom(backgroundColor: black, foregroundColor: gold), onPressed: calculate, child: const Text('محاسبه معادل رهن کامل')),
       if (equivalent != null) Card(child: Padding(padding: const EdgeInsets.all(16), child: Text('رهن معادل: ${formatMoney(equivalent!.round().toString())} تومان', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)))),
       const Text('توجه: نرخ تبدیل قابل تنظیم است و نتیجه، برآورد توافقی بازار محسوب می‌شود.'),
