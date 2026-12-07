@@ -73,9 +73,85 @@ export function AdminDashboard({ supabase, user, onClose, onLogout }) {
   async function deleteOwner(owner){if(!window.confirm(`اطلاعات مالک «${owner.full_name}» حذف شود؟ اگر به فایلی متصل باشد حذف انجام نمی‌شود.`))return;const {error}=await supabase.from('owners').delete().eq('id',owner.id);if(error){setMessage('حذف مالک انجام نشد؛ ممکن است هنوز به یک یا چند فایل متصل باشد. ابتدا ارتباط فایل‌ها را اصلاح کنید.');return;}setOwners(items=>items.filter(item=>item.id!==owner.id));setMessage('اطلاعات مالک حذف شد.');}
   function openListingEditor(item=null){setEditingListing(item);setListingImageFiles([]);setListingForm(item?{...emptyListing,...item,area_m2:item.area_m2??'',bedrooms:item.bedrooms??'',floor_number:item.floor_number??'',price:item.price??'',mortgage:item.mortgage??'',monthly_rent:item.monthly_rent??'',owner_id:item.owner_id||'',full_address:item.full_address||'',latitude:item.latitude??'',longitude:item.longitude??''}:{...emptyListing});setShowListingForm(true);}
   async function saveListing(event){event.preventDefault();if(savingListing)return;if(!listingForm.title.trim()||!listingForm.neighborhood.trim()){setMessage('عنوان فایل و محله الزامی است.');return;}const numeric=v=>v===''?null:Number(digits(v).replace(/[٬,\s]/g,''));const keys=['area_m2','bedrooms','floor_number','price','mortgage','monthly_rent'];const nums=Object.fromEntries(keys.map(key=>[key,numeric(String(listingForm[key]??''))]));if(keys.some(key=>nums[key]!==null&&(!Number.isFinite(nums[key])||nums[key]<0))){setMessage('مقادیر عددی فایل معتبر نیستند.');return;}const lat=listingForm.latitude===''?null:Number(digits(listingForm.latitude));const lng=listingForm.longitude===''?null:Number(digits(listingForm.longitude));if((lat===null)!==(lng===null)||(lat!==null&&(!Number.isFinite(lat)||lat < -90||lat>90||!Number.isFinite(lng)||lng < -180||lng>180))){setMessage('برای موقعیت دقیق، طول و عرض جغرافیایی معتبر را هر دو وارد کنید.');return;}setSavingListing(true);const payload={title:listingForm.title.trim(),property_type:listingForm.property_type,category:listingForm.category,deal_type:listingForm.deal_type,area_m2:nums.area_m2,area:nums.area_m2,bedrooms:nums.bedrooms,floor_number:nums.floor_number,price:nums.price,sale_price:nums.price,mortgage:nums.mortgage,deposit_amount:nums.mortgage,monthly_rent:nums.monthly_rent,neighborhood:listingForm.neighborhood.trim(),file_code:listingForm.file_code.trim()||null,description:listingForm.description.trim()||null,owner_id:listingForm.owner_id||null};const result=editingListing?await supabase.from('public_listings').update(payload).eq('id',editingListing.id).select('id').single():await supabase.from('public_listings').insert({...payload,is_published:false}).select('id').single();if(result.error){setSavingListing(false);setMessage('ذخیره فایل انجام نشد؛ محدودیت‌های دیتابیس یا دسترسی مدیر را بررسی کنید.');return;}const listingId=result.data.id;const locationPayload={listing_id:listingId,latitude:lat,longitude:lng,full_address:listingForm.full_address.trim()||null,updated_at:new Date().toISOString()};const locationResult=await supabase.from('admin_property_locations').upsert(locationPayload,{onConflict:'listing_id'});setSavingListing(false);if(locationResult.error){setMessage('فایل ذخیره شد اما نشانی و موقعیت خصوصی ذخیره نشد؛ فایل را ویرایش و دوباره تلاش کنید.');setRefresh(v=>v+1);return;}const saved={...payload,id:listingId,is_published:editingListing?.is_published||false,...locationPayload};setListings(items=>editingListing?items.map(item=>item.id===listingId?{...item,...saved}:item):[saved,...items]);if(listingImageFiles.length){const imageResult=await uploadListingImages(listingId,listingImageFiles);if(!imageResult){setSavingListing(false);setMessage('فایل ذخیره شد اما بارگذاری تصاویر کامل نشد؛ از بخش ویرایش دوباره تلاش کنید.');setRefresh(v=>v+1);return;}}setSavingListing(false);setListingImageFiles([]);setShowListingForm(false);setMessage('فایل ذخیره شد و تا زمان انتشار، پیش‌نویس باقی می‌ماند.');}
-  async function uploadListingImages(listingId,files){const existing=listingImages[listingId]||[];if(existing.length+files.length>12){setMessage('برای هر فایل حداکثر ۱۲ تصویر مجاز است.');return false;}if(files.some(file=>!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>10*1024*1024)){setMessage('تصاویر باید JPG، PNG یا WebP و حداکثر ۱۰ مگابایت باشند.');return false;}setSavingImages(true);const uploaded=[];for(let i=0;i<files.length;i++){const file=files[i];const ext=file.type==='image/jpeg'?'jpg':file.type==='image/png'?'png':'webp';const path=listingId+'/'+Date.now()+'-'+i+'.'+ext;const {error}=await supabase.storage.from('property-images').upload(path,file,{cacheControl:'3600',upsert:false,contentType:file.type});if(error){if(uploaded.length)await supabase.storage.from('property-images').remove(uploaded.map(item=>item.path));setSavingImages(false);setMessage('بارگذاری تصویر در فضای ذخیره‌سازی ناموفق بود.');return false;}const {data}=supabase.storage.from('property-images').getPublicUrl(path);uploaded.push({path,image_url:data.publicUrl,listing_id:listingId,sort_order:existing.length+i});}const {data,error}=await supabase.from('listing_images').insert(uploaded.map(({image_url,listing_id,sort_order})=>({image_url,listing_id,sort_order}))).select('id,listing_id,image_url,sort_order');if(error){await supabase.storage.from('property-images').remove(uploaded.map(item=>item.path));setSavingImages(false);setMessage('تصاویر بارگذاری شدند اما ثبت ارتباط آنها با فایل انجام نشد.');return false;}const allUrls=[...existing.map(item=>item.image_url),...(data||[]).map(item=>item.image_url)];const {error:syncError}=await supabase.from('public_listings').update({image_urls:allUrls}).eq('id',listingId);if(syncError){await supabase.from('listing_images').delete().in('id',(data||[]).map(item=>item.id));await supabase.storage.from('property-images').remove(uploaded.map(item=>item.path));setSavingImages(false);setMessage('همگام‌سازی گالری عمومی انجام نشد؛ بارگذاری تصاویر بازگردانی شد.');return false;}setListingImages(current=>({...current,[listingId]:[...(current[listingId]||[]),...(data||[])]}));setSavingImages(false);return true;}
-  async function deleteListingImage(image){if(!window.confirm('این تصویر از فایل حذف شود؟'))return;const original=listingImages[image.listing_id]||[];const remaining=original.filter(item=>item.id!==image.id).map((item,index)=>({...item,sort_order:index}));const galleryResult=await supabase.from('public_listings').update({image_urls:remaining.map(item=>item.image_url)}).eq('id',image.listing_id);if(galleryResult.error){setMessage('به‌روزرسانی گالری عمومی انجام نشد؛ تصویر حذف نشد.');return;}const {error}=await supabase.from('listing_images').delete().eq('id',image.id);if(error){await supabase.from('public_listings').update({image_urls:original.map(item=>item.image_url)}).eq('id',image.listing_id);setMessage('حذف تصویر انجام نشد؛ تغییر گالری بازگردانی شد.');return;}const marker='/storage/v1/object/public/property-images/';const path=image.image_url.includes(marker)?decodeURIComponent(image.image_url.split(marker)[1].split('?')[0]):null;if(path){const storageResult=await supabase.storage.from('property-images').remove([path]);if(storageResult.error)setMessage('تصویر از گالری حذف شد اما پاک‌سازی فایل ذخیره‌سازی نیازمند بررسی است.');}setListingImages(current=>({...current,[image.listing_id]:remaining}));setMessage('تصویر حذف شد.');}
-  async function moveListingImage(listingId,index,direction){const items=[...(listingImages[listingId]||[])];const next=index+direction;if(next<0||next>=items.length)return;[items[index],items[next]]=[items[next],items[index]];const updates=await Promise.all(items.map((item,order)=>supabase.from('listing_images').update({sort_order:order}).eq('id',item.id)));if(updates.some(result=>result.error)){setMessage('تغییر ترتیب تصاویر ذخیره نشد.');return;}const galleryResult=await supabase.from('public_listings').update({image_urls:items.map(item=>item.image_url)}).eq('id',listingId);if(galleryResult.error){await Promise.all((listingImages[listingId]||[]).map((item,order)=>supabase.from('listing_images').update({sort_order:order}).eq('id',item.id)));setMessage('همگام‌سازی ترتیب گالری عمومی انجام نشد؛ ترتیب قبلی بازگردانی شد.');return;}setListingImages(current=>({...current,[listingId]:items.map((item,order)=>({...item,sort_order:order}))}));}
+  async function uploadListingImages(listingId,files){
+    const existing=listingImages[listingId]||[];
+    if(existing.length+files.length>12){setMessage('برای هر فایل حداکثر ۱۲ تصویر مجاز است.');return false;}
+    if(files.some(file=>!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>10*1024*1024)){setMessage('تصاویر باید JPG، PNG یا WebP و حداکثر ۱۰ مگابایت باشند.');return false;}
+    setSavingImages(true);
+    const uploaded=[];
+    try{
+      for(let i=0;i<files.length;i++){
+        const file=files[i],ext=file.type==='image/jpeg'?'jpg':file.type==='image/png'?'png':'webp';
+        const path=listingId+'/'+Date.now()+'-'+i+'.'+ext;
+        const {error}=await supabase.storage.from('property-images').upload(path,file,{cacheControl:'3600',upsert:false,contentType:file.type});
+        if(error)throw error;
+        const {data}=supabase.storage.from('property-images').getPublicUrl(path);
+        uploaded.push({path,image_url:data.publicUrl,listing_id:listingId,sort_order:existing.length+i});
+      }
+      const {data,error}=await supabase.from('listing_images').insert(uploaded.map(({image_url,listing_id,sort_order})=>({image_url,listing_id,sort_order}))).select('id,listing_id,image_url,sort_order');
+      if(error)throw error;
+      const allUrls=[...existing.map(item=>item.image_url),...(data||[]).map(item=>item.image_url)];
+      const {error:syncError}=await supabase.from('public_listings').update({image_urls:allUrls}).eq('id',listingId);
+      if(syncError){
+        await supabase.from('listing_images').delete().in('id',(data||[]).map(item=>item.id));
+        await supabase.storage.from('property-images').remove(uploaded.map(item=>item.path));
+        throw syncError;
+      }
+      setListingImages(current=>({...current,[listingId]:[...(current[listingId]||[]),...(data||[])]}));
+      return true;
+    }catch(error){
+      if(uploaded.length){
+        await supabase.storage.from('property-images').remove(uploaded.map(item=>item.path)).catch(()=>{});
+      }
+      setMessage('بارگذاری تصاویر کامل نشد؛ عملیات نیمه‌تمام پاک‌سازی شد. دوباره تلاش کنید.');
+      return false;
+    }finally{setSavingImages(false);}
+  }
+  async function deleteListingImage(image){
+    if(!window.confirm('این تصویر از فایل حذف شود؟'))return;
+    const original=listingImages[image.listing_id]||[];
+    const remaining=original.filter(item=>item.id!==image.id).map((item,index)=>({...item,sort_order:index}));
+    try{
+      const galleryResult=await supabase.from('public_listings').update({image_urls:remaining.map(item=>item.image_url)}).eq('id',image.listing_id);
+      if(galleryResult.error)throw galleryResult.error;
+      const {error}=await supabase.from('listing_images').delete().eq('id',image.id);
+      if(error){
+        const rollback=await supabase.from('public_listings').update({image_urls:original.map(item=>item.image_url)}).eq('id',image.listing_id);
+        setMessage(rollback.error?'حذف تصویر ناموفق بود و بازگردانی گالری نیز نیازمند بررسی مدیر است.':'حذف تصویر انجام نشد؛ گالری قبلی بازگردانی شد.');
+        return;
+      }
+      const marker='/storage/v1/object/public/property-images/';
+      const path=image.image_url.includes(marker)?decodeURIComponent(image.image_url.split(marker)[1].split('?')[0]):null;
+      let cleanupFailed=false;
+      if(path){const storageResult=await supabase.storage.from('property-images').remove([path]);cleanupFailed=!!storageResult.error;}
+      setListingImages(current=>({...current,[image.listing_id]:remaining}));
+      setMessage(cleanupFailed?'تصویر از گالری حذف شد اما پاک‌سازی فایل ذخیره‌سازی نیازمند بررسی است.':'تصویر حذف شد.');
+    }catch(error){setMessage('در حذف تصویر خطای غیرمنتظره رخ داد؛ وضعیت گالری را دوباره بررسی کنید.');}
+  }
+  async function moveListingImage(listingId,index,direction){
+    const original=[...(listingImages[listingId]||[])],items=[...original],next=index+direction;
+    if(next<0||next>=items.length)return;
+    [items[index],items[next]]=[items[next],items[index]];
+    try{
+      const updates=await Promise.all(items.map((item,order)=>supabase.from('listing_images').update({sort_order:order}).eq('id',item.id)));
+      if(updates.some(result=>result.error)){
+        const rollback=await Promise.all(original.map((item,order)=>supabase.from('listing_images').update({sort_order:order}).eq('id',item.id)));
+        setMessage(rollback.some(result=>result.error)?'ذخیره ترتیب تصاویر ناموفق بود و بازگردانی کامل نشد؛ گالری نیازمند بررسی مدیر است.':'تغییر ترتیب ذخیره نشد؛ ترتیب قبلی بازگردانی شد.');
+        return;
+      }
+      const galleryResult=await supabase.from('public_listings').update({image_urls:items.map(item=>item.image_url)}).eq('id',listingId);
+      if(galleryResult.error){
+        const rollback=await Promise.all(original.map((item,order)=>supabase.from('listing_images').update({sort_order:order}).eq('id',item.id)));
+        setMessage(rollback.some(result=>result.error)?'همگام‌سازی گالری ناموفق بود و بازگردانی ترتیب کامل نشد؛ بررسی مدیر لازم است.':'همگام‌سازی گالری عمومی انجام نشد؛ ترتیب قبلی بازگردانی شد.');
+        return;
+      }
+      setListingImages(current=>({...current,[listingId]:items.map((item,order)=>({...item,sort_order:order}))}));
+      setMessage('ترتیب تصاویر ذخیره شد.');
+    }catch(error){
+      const rollback=await Promise.all(original.map((item,order)=>supabase.from('listing_images').update({sort_order:order}).eq('id',item.id).catch(()=>({error:true}))));
+      setMessage(rollback.some(result=>result.error)?'خطای غیرمنتظره و بازگردانی ناقص ترتیب؛ بررسی مدیر لازم است.':'خطای غیرمنتظره؛ ترتیب قبلی بازگردانی شد.');
+    }
+  }
   async function toggleListingPublished(item){const next=!item.is_published;if(next&&!window.confirm('این فایل برای عموم منتشر شود؟ پیش از تأیید، محله و اطلاعات عمومی را بررسی کنید.'))return;const {error}=await supabase.from('public_listings').update({is_published:next}).eq('id',item.id);if(error){setMessage('تغییر وضعیت انتشار انجام نشد.');return;}setListings(items=>items.map(row=>row.id===item.id?{...row,is_published:next}:row));setMessage(next?'فایل منتشر شد.':'فایل از انتشار خارج شد.');}
   async function deleteListing(item){if(!window.confirm('فایل «'+item.title+'» حذف شود؟ این عملیات قابل بازگشت نیست.'))return;const images=listingImages[item.id]||[];const {error}=await supabase.from('public_listings').delete().eq('id',item.id);if(error){setMessage('حذف فایل انجام نشد. ابتدا وابستگی‌های آن را بررسی کنید.');return;}const marker='/storage/v1/object/public/property-images/';const paths=images.map(image=>image.image_url.includes(marker)?decodeURIComponent(image.image_url.split(marker)[1].split('?')[0]):null).filter(Boolean);if(paths.length)await supabase.storage.from('property-images').remove(paths);setListingImages(current=>{const next={...current};delete next[item.id];return next;});setListings(items=>items.filter(row=>row.id!==item.id));setMessage('فایل و تصاویر وابسته حذف شدند.');}
   const ownerById=new Map(owners.map(owner=>[owner.id,owner]));const mappedListings=listings.filter(item=>item.latitude!=null&&item.longitude!=null&&Number.isFinite(Number(item.latitude))&&Number.isFinite(Number(item.longitude)));
