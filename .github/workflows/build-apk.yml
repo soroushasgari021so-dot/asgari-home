@@ -16,6 +16,7 @@ on:
       - feature/public-approx-private-exact-map
       - feature/performance-optimization
       - feature/property-request-form-improvements
+      - feature/professional-platform-v2
 
 permissions:
   contents: read
