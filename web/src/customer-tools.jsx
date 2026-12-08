@@ -66,13 +66,110 @@ export function AdminDashboard({ supabase, user, onClose, onLogout }) {
   useEffect(()=>{let active=true;async function load(){setLoading(true);setMessage('');const [r,l,o,locations,c,images]=await Promise.all([ supabase.from('property_requests').select('id,customer_name,phone,request_type,status,property_type,area,deposit_amount,monthly_rent,applicant_role,details,latitude,longitude,created_at,budget,floor_number,parking_status,elevator_status,storage_status').order('created_at',{ascending:false}).limit(100),supabase.from('public_listings').select('id,title,property_type,category,deal_type,area_m2,area,bedrooms,floor_number,price,sale_price,mortgage,deposit_amount,monthly_rent,description,is_published,neighborhood,file_code,owner_id').order('created_at',{ascending:false}).limit(100),supabase.from('owners').select('id,full_name,phone,notes').order('created_at',{ascending:false}).limit(200),supabase.from('admin_property_locations').select('listing_id,latitude,longitude,full_address'),supabase.from('customers').select('id,full_name,phone,demand,budget,notes,created_at,property_type,neighborhood,follow_up_date,status,updated_at').order('created_at',{ascending:false}).limit(300),supabase.from('listing_images').select('id,listing_id,image_url,sort_order').order('sort_order',{ascending:true})]);if(!active)return;if(r.error||l.error||o.error||locations.error||c.error||images.error)setMessage('دریافت بخشی از اطلاعات ممکن نشد؛ سطح دسترسی مدیر را بررسی کنید.');const locationsByListing=new Map((locations.data||[]).map(location=>[location.listing_id,location]));setRequests(r.data||[]);setListings((l.data||[]).map(item=>({...item,...(locationsByListing.get(item.id)||{})})));setOwners(o.data||[]);setCustomers(c.data||[]);const imageMap={};(images.data||[]).forEach(image=>{(imageMap[image.listing_id]??=[]).push(image);});setListingImages(imageMap);setLoading(false);}load();return()=>{active=false};},[refresh,supabase]);
   async function updateStatus(id,status){const {error}=await supabase.from('property_requests').update({status}).eq('id',id);if(error)setMessage('تغییر وضعیت درخواست انجام نشد.');else setRequests(items=>items.map(item=>item.id===id?{...item,status}:item));}
   function openCustomerEditor(customer=null){setEditingCustomer(customer);setCustomerForm(customer?{...emptyCustomer,...customer,budget:customer.budget==null?'':String(customer.budget),follow_up_date:customer.follow_up_date||''}:{...emptyCustomer});setShowCustomerForm(true);}
-  async function saveCustomer(event){event.preventDefault();if(!customerForm.full_name.trim()||!customerForm.phone.trim()){setMessage('نام و شماره تماس مشتری الزامی است.');return;}const normalizedPhone=digits(customerForm.phone.trim()).replace(/[\s()+-]/g,'').replace(/^0098/,'0').replace(/^98/,'0');if(!/^09\d{9}$/.test(normalizedPhone)){setMessage('شماره همراه مشتری باید معتبر و با 09 شروع شود.');return;}setSavingCustomer(true);const rawBudget=customerForm.budget.trim()?Number(digits(customerForm.budget).replace(/[٬,\s]/g,'')):null;if(rawBudget!==null&&!Number.isFinite(rawBudget)){setSavingCustomer(false);setMessage('مبلغ بودجه را به‌صورت عدد معتبر وارد کنید.');return;}const payload={full_name:customerForm.full_name.trim(),phone:normalizedPhone,demand:customerForm.demand.trim(),budget:rawBudget,property_type:customerForm.property_type.trim(),neighborhood:customerForm.neighborhood.trim(),notes:customerForm.notes.trim(),status:customerForm.status,follow_up_date:customerForm.follow_up_date||null,updated_at:new Date().toISOString()};const result=editingCustomer?await supabase.from('customers').update(payload).eq('id',editingCustomer.id):await supabase.from('customers').insert(payload).select('id').single();setSavingCustomer(false);if(result.error){setMessage('ذخیره اطلاعات مشتری انجام نشد. سطح دسترسی مدیر را بررسی کنید.');return;}setCustomers(items=>editingCustomer?items.map(item=>item.id===editingCustomer.id?{...item,...payload}:item):[{id:result.data.id,...payload},...items]);setShowCustomerForm(false);setMessage('اطلاعات مشتری ذخیره شد.');}
+  async function saveCustomer(event){
+    event.preventDefault();
+    if(savingCustomer)return;
+    if(!customerForm.full_name.trim()||!customerForm.phone.trim()){setMessage('نام و شماره تماس مشتری الزامی است.');return;}
+    const normalizedPhone=digits(customerForm.phone.trim()).replace(/[\s()+-]/g,'').replace(/^0098/,'0').replace(/^98/,'0');
+    if(!/^09\d{9}$/.test(normalizedPhone)){setMessage('شماره همراه مشتری باید معتبر و با 09 شروع شود.');return;}
+    const rawBudget=customerForm.budget.trim()?Number(digits(customerForm.budget).replace(/[٬,\s]/g,'')):null;
+    if(rawBudget!==null&&(!Number.isFinite(rawBudget)||rawBudget<0)){setMessage('مبلغ بودجه را به‌صورت عدد معتبر و غیرمنفی وارد کنید.');return;}
+    setSavingCustomer(true);
+    try{
+      const payload={
+        full_name:customerForm.full_name.trim(),phone:normalizedPhone,demand:customerForm.demand.trim(),budget:rawBudget,
+        property_type:customerForm.property_type.trim(),neighborhood:customerForm.neighborhood.trim(),notes:customerForm.notes.trim(),
+        status:customerForm.status,follow_up_date:customerForm.follow_up_date||null,updated_at:new Date().toISOString()
+      };
+      const result=editingCustomer
+        ?await supabase.from('customers').update(payload).eq('id',editingCustomer.id)
+        :await supabase.from('customers').insert(payload).select('id').single();
+      if(result.error){setMessage('ذخیره اطلاعات مشتری انجام نشد. سطح دسترسی مدیر را بررسی کنید.');return;}
+      setCustomers(items=>editingCustomer?items.map(item=>item.id===editingCustomer.id?{...item,...payload}:item):[{id:result.data.id,...payload},...items]);
+      setShowCustomerForm(false);
+      setMessage('اطلاعات مشتری ذخیره شد.');
+    }catch(error){
+      setMessage('خطای غیرمنتظره هنگام ذخیره اطلاعات مشتری رخ داد؛ فهرست را بروزرسانی کنید.');
+      setRefresh(value=>value+1);
+    }finally{setSavingCustomer(false);}
+  }
   async function deleteCustomer(customer){if(!window.confirm(`مشتری «${customer.full_name}» حذف شود؟`))return;const {error}=await supabase.from('customers').delete().eq('id',customer.id);if(error)setMessage('حذف مشتری انجام نشد.');else setCustomers(items=>items.filter(item=>item.id!==customer.id));}
   function openOwnerEditor(owner=null){setEditingOwner(owner);setOwnerForm(owner?{full_name:owner.full_name||'',phone:owner.phone||'',notes:owner.notes||''}:{full_name:'',phone:'',notes:''});setShowOwnerForm(true);}
-  async function saveOwner(event){event.preventDefault();if(savingOwner)return;if(!ownerForm.full_name.trim()){setMessage('نام مالک الزامی است.');return;}const phone=digits(ownerForm.phone.trim()).replace(/[\s()+-]/g,'').replace(/^0098/,'0').replace(/^98/,'0');if(phone&&!/^09\d{9}$/.test(phone)){setMessage('شماره همراه مالک معتبر نیست.');return;}setSavingOwner(true);const payload={full_name:ownerForm.full_name.trim(),phone:phone||null,notes:ownerForm.notes.trim()||null};const result=editingOwner?await supabase.from('owners').update(payload).eq('id',editingOwner.id):await supabase.from('owners').insert(payload).select('id').single();setSavingOwner(false);if(result.error){setMessage('ذخیره اطلاعات مالک انجام نشد؛ سطح دسترسی مدیر و محدودیت‌های دیتابیس را بررسی کنید.');return;}setOwners(items=>editingOwner?items.map(item=>item.id===editingOwner.id?{...item,...payload}:item):[{id:result.data.id,...payload},...items]);setShowOwnerForm(false);setMessage('اطلاعات مالک ذخیره شد.');}
+  async function saveOwner(event){
+    event.preventDefault();
+    if(savingOwner)return;
+    if(!ownerForm.full_name.trim()){setMessage('نام مالک الزامی است.');return;}
+    const phone=digits(ownerForm.phone.trim()).replace(/[\s()+-]/g,'').replace(/^0098/,'0').replace(/^98/,'0');
+    if(phone&&!/^09\d{9}$/.test(phone)){setMessage('شماره همراه مالک معتبر نیست.');return;}
+    setSavingOwner(true);
+    try{
+      const payload={full_name:ownerForm.full_name.trim(),phone:phone||null,notes:ownerForm.notes.trim()||null};
+      const result=editingOwner
+        ?await supabase.from('owners').update(payload).eq('id',editingOwner.id)
+        :await supabase.from('owners').insert(payload).select('id').single();
+      if(result.error){setMessage('ذخیره اطلاعات مالک انجام نشد؛ سطح دسترسی مدیر و محدودیت‌های دیتابیس را بررسی کنید.');return;}
+      setOwners(items=>editingOwner?items.map(item=>item.id===editingOwner.id?{...item,...payload}:item):[{id:result.data.id,...payload},...items]);
+      setShowOwnerForm(false);
+      setMessage('اطلاعات مالک ذخیره شد.');
+    }catch(error){
+      setMessage('خطای غیرمنتظره هنگام ذخیره اطلاعات مالک رخ داد؛ فهرست را بروزرسانی کنید.');
+      setRefresh(value=>value+1);
+    }finally{setSavingOwner(false);}
+  }
   async function deleteOwner(owner){if(!window.confirm(`اطلاعات مالک «${owner.full_name}» حذف شود؟ اگر به فایلی متصل باشد حذف انجام نمی‌شود.`))return;const {error}=await supabase.from('owners').delete().eq('id',owner.id);if(error){setMessage('حذف مالک انجام نشد؛ ممکن است هنوز به یک یا چند فایل متصل باشد. ابتدا ارتباط فایل‌ها را اصلاح کنید.');return;}setOwners(items=>items.filter(item=>item.id!==owner.id));setMessage('اطلاعات مالک حذف شد.');}
   function openListingEditor(item=null){setEditingListing(item);setListingImageFiles([]);setListingForm(item?{...emptyListing,...item,area_m2:item.area_m2??'',bedrooms:item.bedrooms??'',floor_number:item.floor_number??'',price:item.price??'',mortgage:item.mortgage??'',monthly_rent:item.monthly_rent??'',owner_id:item.owner_id||'',full_address:item.full_address||'',latitude:item.latitude??'',longitude:item.longitude??''}:{...emptyListing});setShowListingForm(true);}
-  async function saveListing(event){event.preventDefault();if(savingListing)return;if(!listingForm.title.trim()||!listingForm.neighborhood.trim()){setMessage('عنوان فایل و محله الزامی است.');return;}const numeric=v=>v===''?null:Number(digits(v).replace(/[٬,\s]/g,''));const keys=['area_m2','bedrooms','floor_number','price','mortgage','monthly_rent'];const nums=Object.fromEntries(keys.map(key=>[key,numeric(String(listingForm[key]??''))]));if(keys.some(key=>nums[key]!==null&&(!Number.isFinite(nums[key])||nums[key]<0))){setMessage('مقادیر عددی فایل معتبر نیستند.');return;}const lat=listingForm.latitude===''?null:Number(digits(listingForm.latitude));const lng=listingForm.longitude===''?null:Number(digits(listingForm.longitude));if((lat===null)!==(lng===null)||(lat!==null&&(!Number.isFinite(lat)||lat < -90||lat>90||!Number.isFinite(lng)||lng < -180||lng>180))){setMessage('برای موقعیت دقیق، طول و عرض جغرافیایی معتبر را هر دو وارد کنید.');return;}setSavingListing(true);const payload={title:listingForm.title.trim(),property_type:listingForm.property_type,category:listingForm.category,deal_type:listingForm.deal_type,area_m2:nums.area_m2,area:nums.area_m2,bedrooms:nums.bedrooms,floor_number:nums.floor_number,price:nums.price,sale_price:nums.price,mortgage:nums.mortgage,deposit_amount:nums.mortgage,monthly_rent:nums.monthly_rent,neighborhood:listingForm.neighborhood.trim(),file_code:listingForm.file_code.trim()||null,description:listingForm.description.trim()||null,owner_id:listingForm.owner_id||null};const result=editingListing?await supabase.from('public_listings').update(payload).eq('id',editingListing.id).select('id').single():await supabase.from('public_listings').insert({...payload,is_published:false}).select('id').single();if(result.error){setSavingListing(false);setMessage('ذخیره فایل انجام نشد؛ محدودیت‌های دیتابیس یا دسترسی مدیر را بررسی کنید.');return;}const listingId=result.data.id;const locationPayload={listing_id:listingId,latitude:lat,longitude:lng,full_address:listingForm.full_address.trim()||null,updated_at:new Date().toISOString()};const locationResult=await supabase.from('admin_property_locations').upsert(locationPayload,{onConflict:'listing_id'});setSavingListing(false);if(locationResult.error){setMessage('فایل ذخیره شد اما نشانی و موقعیت خصوصی ذخیره نشد؛ فایل را ویرایش و دوباره تلاش کنید.');setRefresh(v=>v+1);return;}const saved={...payload,id:listingId,is_published:editingListing?.is_published||false,...locationPayload};setListings(items=>editingListing?items.map(item=>item.id===listingId?{...item,...saved}:item):[saved,...items]);if(listingImageFiles.length){const imageResult=await uploadListingImages(listingId,listingImageFiles);if(!imageResult){setSavingListing(false);setMessage('فایل ذخیره شد اما بارگذاری تصاویر کامل نشد؛ از بخش ویرایش دوباره تلاش کنید.');setRefresh(v=>v+1);return;}}setSavingListing(false);setListingImageFiles([]);setShowListingForm(false);setMessage('فایل ذخیره شد و تا زمان انتشار، پیش‌نویس باقی می‌ماند.');}
+  async function saveListing(event){
+    event.preventDefault();
+    if(savingListing)return;
+    if(!listingForm.title.trim()||!listingForm.neighborhood.trim()){setMessage('عنوان فایل و محله الزامی است.');return;}
+    const numeric=value=>value===''?null:Number(digits(value).replace(/[٬,\s]/g,''));
+    const keys=['area_m2','bedrooms','floor_number','price','mortgage','monthly_rent'];
+    const nums=Object.fromEntries(keys.map(key=>[key,numeric(String(listingForm[key]??''))]));
+    if(keys.some(key=>nums[key]!==null&&(!Number.isFinite(nums[key])||nums[key]<0))){setMessage('مقادیر عددی فایل معتبر نیستند.');return;}
+    const lat=listingForm.latitude===''?null:Number(digits(listingForm.latitude));
+    const lng=listingForm.longitude===''?null:Number(digits(listingForm.longitude));
+    if((lat===null)!==(lng===null)||(lat!==null&&(!Number.isFinite(lat)||lat < -90||lat>90||!Number.isFinite(lng)||lng < -180||lng>180))){setMessage('برای موقعیت دقیق، طول و عرض جغرافیایی معتبر را هر دو وارد کنید.');return;}
+    setSavingListing(true);
+    try{
+      const payload={
+        title:listingForm.title.trim(),property_type:listingForm.property_type,category:listingForm.category,deal_type:listingForm.deal_type,
+        area_m2:nums.area_m2,area:nums.area_m2,bedrooms:nums.bedrooms,floor_number:nums.floor_number,
+        price:nums.price,sale_price:nums.price,mortgage:nums.mortgage,deposit_amount:nums.mortgage,monthly_rent:nums.monthly_rent,
+        neighborhood:listingForm.neighborhood.trim(),file_code:listingForm.file_code.trim()||null,
+        description:listingForm.description.trim()||null,owner_id:listingForm.owner_id||null
+      };
+      const result=editingListing
+        ?await supabase.from('public_listings').update(payload).eq('id',editingListing.id).select('id').single()
+        :await supabase.from('public_listings').insert({...payload,is_published:false}).select('id').single();
+      if(result.error){setMessage('ذخیره فایل انجام نشد؛ محدودیت‌های دیتابیس یا دسترسی مدیر را بررسی کنید.');return;}
+      const listingId=result.data.id;
+      const locationPayload={listing_id:listingId,latitude:lat,longitude:lng,full_address:listingForm.full_address.trim()||null,updated_at:new Date().toISOString()};
+      const locationResult=await supabase.from('admin_property_locations').upsert(locationPayload,{onConflict:'listing_id'});
+      if(locationResult.error){
+        setMessage('فایل ذخیره شد اما نشانی و موقعیت خصوصی ذخیره نشد؛ فایل را ویرایش و دوباره تلاش کنید.');
+        setRefresh(value=>value+1);
+        return;
+      }
+      const saved={...payload,id:listingId,is_published:editingListing?.is_published||false,...locationPayload};
+      setListings(items=>editingListing?items.map(item=>item.id===listingId?{...item,...saved}:item):[saved,...items]);
+      if(listingImageFiles.length){
+        const imageResult=await uploadListingImages(listingId,listingImageFiles);
+        if(!imageResult){
+          setMessage('فایل ذخیره شد اما بارگذاری تصاویر کامل نشد؛ از بخش ویرایش دوباره تلاش کنید.');
+          setRefresh(value=>value+1);
+          return;
+        }
+      }
+      setListingImageFiles([]);
+      setShowListingForm(false);
+      setMessage('فایل ذخیره شد و تا زمان انتشار، پیش‌نویس باقی می‌ماند.');
+    }catch(error){
+      setMessage('خطای غیرمنتظره هنگام ذخیره فایل رخ داد. وضعیت فایل را با بروزرسانی پنل بررسی کنید.');
+      setRefresh(value=>value+1);
+    }finally{
+      setSavingListing(false);
+    }
+  }
   async function uploadListingImages(listingId,files){
     const existing=listingImages[listingId]||[];
     if(existing.length+files.length>12){setMessage('برای هر فایل حداکثر ۱۲ تصویر مجاز است.');return false;}
