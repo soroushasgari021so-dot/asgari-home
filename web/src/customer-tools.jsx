@@ -64,7 +64,14 @@ export function AdminLogin({ supabase, onClose, onLogin }) {
 export function AdminDashboard({ supabase, user, onClose, onLogout }) {
   const [requests,setRequests]=useState([]); const [listings,setListings]=useState([]); const [owners,setOwners]=useState([]); const [customers,setCustomers]=useState([]); const [loading,setLoading]=useState(true); const [message,setMessage]=useState(''); const [tab,setTab]=useState('requests'); const [refresh,setRefresh]=useState(0); const [showCustomerForm,setShowCustomerForm]=useState(false); const [editingCustomer,setEditingCustomer]=useState(null); const [showOwnerForm,setShowOwnerForm]=useState(false); const [editingOwner,setEditingOwner]=useState(null); const [savingOwner,setSavingOwner]=useState(false); const [ownerForm,setOwnerForm]=useState({full_name:'',phone:'',notes:''}); const [savingCustomer,setSavingCustomer]=useState(false); const emptyCustomer={full_name:'',phone:'',demand:'',budget:'',property_type:'',neighborhood:'',notes:'',status:'جدید',follow_up_date:''}; const [customerForm,setCustomerForm]=useState(emptyCustomer); const [showListingForm,setShowListingForm]=useState(false); const [editingListing,setEditingListing]=useState(null); const [savingListing,setSavingListing]=useState(false); const emptyListing={title:'',property_type:'آپارتمان',category:'فروش',deal_type:'فروش',area_m2:'',bedrooms:'',floor_number:'',price:'',mortgage:'',monthly_rent:'',neighborhood:'',file_code:'',description:'',owner_id:'',full_address:'',latitude:'',longitude:''}; const [listingForm,setListingForm]=useState(emptyListing); const [listingImages,setListingImages]=useState({}); const [listingImageFiles,setListingImageFiles]=useState([]); const [savingImages,setSavingImages]=useState(false);
   useEffect(()=>{let active=true;async function load(){setLoading(true);setMessage('');const [r,l,o,locations,c,images]=await Promise.all([ supabase.from('property_requests').select('id,customer_name,phone,request_type,status,property_type,area,deposit_amount,monthly_rent,applicant_role,details,latitude,longitude,created_at,budget,floor_number,parking_status,elevator_status,storage_status').order('created_at',{ascending:false}).limit(100),supabase.from('public_listings').select('id,title,property_type,category,deal_type,area_m2,area,bedrooms,floor_number,price,sale_price,mortgage,deposit_amount,monthly_rent,description,is_published,neighborhood,file_code,owner_id').order('created_at',{ascending:false}).limit(100),supabase.from('owners').select('id,full_name,phone,notes').order('created_at',{ascending:false}).limit(200),supabase.from('admin_property_locations').select('listing_id,latitude,longitude,full_address'),supabase.from('customers').select('id,full_name,phone,demand,budget,notes,created_at,property_type,neighborhood,follow_up_date,status,updated_at').order('created_at',{ascending:false}).limit(300),supabase.from('listing_images').select('id,listing_id,image_url,sort_order').order('sort_order',{ascending:true})]);if(!active)return;if(r.error||l.error||o.error||locations.error||c.error||images.error)setMessage('دریافت بخشی از اطلاعات ممکن نشد؛ سطح دسترسی مدیر را بررسی کنید.');const locationsByListing=new Map((locations.data||[]).map(location=>[location.listing_id,location]));setRequests(r.data||[]);setListings((l.data||[]).map(item=>({...item,...(locationsByListing.get(item.id)||{})})));setOwners(o.data||[]);setCustomers(c.data||[]);const imageMap={};(images.data||[]).forEach(image=>{(imageMap[image.listing_id]??=[]).push(image);});setListingImages(imageMap);setLoading(false);}load();return()=>{active=false};},[refresh,supabase]);
-  async function updateStatus(id,status){const {error}=await supabase.from('property_requests').update({status}).eq('id',id);if(error)setMessage('تغییر وضعیت درخواست انجام نشد.');else setRequests(items=>items.map(item=>item.id===id?{...item,status}:item));}
+  async function updateStatus(id,status){
+    try{
+      const {error}=await supabase.from('property_requests').update({status}).eq('id',id);
+      if(error){setMessage('تغییر وضعیت درخواست انجام نشد.');return;}
+      setRequests(items=>items.map(item=>item.id===id?{...item,status}:item));
+      setMessage('وضعیت درخواست بروزرسانی شد.');
+    }catch(error){setMessage('ارتباط هنگام تغییر وضعیت درخواست قطع شد؛ پنل را بروزرسانی کنید.');setRefresh(value=>value+1);}
+  }
   function openCustomerEditor(customer=null){setEditingCustomer(customer);setCustomerForm(customer?{...emptyCustomer,...customer,budget:customer.budget==null?'':String(customer.budget),follow_up_date:customer.follow_up_date||''}:{...emptyCustomer});setShowCustomerForm(true);}
   async function saveCustomer(event){
     event.preventDefault();
@@ -93,7 +100,15 @@ export function AdminDashboard({ supabase, user, onClose, onLogout }) {
       setRefresh(value=>value+1);
     }finally{setSavingCustomer(false);}
   }
-  async function deleteCustomer(customer){if(!window.confirm(`مشتری «${customer.full_name}» حذف شود؟`))return;const {error}=await supabase.from('customers').delete().eq('id',customer.id);if(error)setMessage('حذف مشتری انجام نشد.');else setCustomers(items=>items.filter(item=>item.id!==customer.id));}
+  async function deleteCustomer(customer){
+    if(!window.confirm(`مشتری «${customer.full_name}» حذف شود؟`))return;
+    try{
+      const {error}=await supabase.from('customers').delete().eq('id',customer.id);
+      if(error){setMessage('حذف مشتری انجام نشد.');return;}
+      setCustomers(items=>items.filter(item=>item.id!==customer.id));
+      setMessage('مشتری حذف شد.');
+    }catch(error){setMessage('هنگام حذف مشتری خطای ارتباط رخ داد؛ فهرست را بروزرسانی کنید.');setRefresh(value=>value+1);}
+  }
   function openOwnerEditor(owner=null){setEditingOwner(owner);setOwnerForm(owner?{full_name:owner.full_name||'',phone:owner.phone||'',notes:owner.notes||''}:{full_name:'',phone:'',notes:''});setShowOwnerForm(true);}
   async function saveOwner(event){
     event.preventDefault();
@@ -116,7 +131,15 @@ export function AdminDashboard({ supabase, user, onClose, onLogout }) {
       setRefresh(value=>value+1);
     }finally{setSavingOwner(false);}
   }
-  async function deleteOwner(owner){if(!window.confirm(`اطلاعات مالک «${owner.full_name}» حذف شود؟ اگر به فایلی متصل باشد حذف انجام نمی‌شود.`))return;const {error}=await supabase.from('owners').delete().eq('id',owner.id);if(error){setMessage('حذف مالک انجام نشد؛ ممکن است هنوز به یک یا چند فایل متصل باشد. ابتدا ارتباط فایل‌ها را اصلاح کنید.');return;}setOwners(items=>items.filter(item=>item.id!==owner.id));setMessage('اطلاعات مالک حذف شد.');}
+  async function deleteOwner(owner){
+    if(!window.confirm(`اطلاعات مالک «${owner.full_name}» حذف شود؟ اگر به فایلی متصل باشد حذف انجام نمی‌شود.`))return;
+    try{
+      const {error}=await supabase.from('owners').delete().eq('id',owner.id);
+      if(error){setMessage('حذف مالک انجام نشد؛ ممکن است هنوز به یک یا چند فایل متصل باشد. ابتدا ارتباط فایل‌ها را اصلاح کنید.');return;}
+      setOwners(items=>items.filter(item=>item.id!==owner.id));
+      setMessage('اطلاعات مالک حذف شد.');
+    }catch(error){setMessage('هنگام حذف مالک خطای ارتباط رخ داد؛ فهرست را بروزرسانی کنید.');setRefresh(value=>value+1);}
+  }
   function openListingEditor(item=null){setEditingListing(item);setListingImageFiles([]);setListingForm(item?{...emptyListing,...item,area_m2:item.area_m2??'',bedrooms:item.bedrooms??'',floor_number:item.floor_number??'',price:item.price??'',mortgage:item.mortgage??'',monthly_rent:item.monthly_rent??'',owner_id:item.owner_id||'',full_address:item.full_address||'',latitude:item.latitude??'',longitude:item.longitude??''}:{...emptyListing});setShowListingForm(true);}
   async function saveListing(event){
     event.preventDefault();
@@ -263,8 +286,35 @@ export function AdminDashboard({ supabase, user, onClose, onLogout }) {
       setMessage(rollback.some(result=>result.error)?'خطای غیرمنتظره و بازگردانی ناقص ترتیب؛ بررسی مدیر لازم است.':'خطای غیرمنتظره؛ ترتیب قبلی بازگردانی شد.');
     }
   }
-  async function toggleListingPublished(item){const next=!item.is_published;if(next&&!window.confirm('این فایل برای عموم منتشر شود؟ پیش از تأیید، محله و اطلاعات عمومی را بررسی کنید.'))return;const {error}=await supabase.from('public_listings').update({is_published:next}).eq('id',item.id);if(error){setMessage('تغییر وضعیت انتشار انجام نشد.');return;}setListings(items=>items.map(row=>row.id===item.id?{...row,is_published:next}:row));setMessage(next?'فایل منتشر شد.':'فایل از انتشار خارج شد.');}
-  async function deleteListing(item){if(!window.confirm('فایل «'+item.title+'» حذف شود؟ این عملیات قابل بازگشت نیست.'))return;const images=listingImages[item.id]||[];const {error}=await supabase.from('public_listings').delete().eq('id',item.id);if(error){setMessage('حذف فایل انجام نشد. ابتدا وابستگی‌های آن را بررسی کنید.');return;}const marker='/storage/v1/object/public/property-images/';const paths=images.map(image=>image.image_url.includes(marker)?decodeURIComponent(image.image_url.split(marker)[1].split('?')[0]):null).filter(Boolean);if(paths.length)await supabase.storage.from('property-images').remove(paths);setListingImages(current=>{const next={...current};delete next[item.id];return next;});setListings(items=>items.filter(row=>row.id!==item.id));setMessage('فایل و تصاویر وابسته حذف شدند.');}
+  async function toggleListingPublished(item){
+    const next=!item.is_published;
+    if(next&&!window.confirm('این فایل برای عموم منتشر شود؟ پیش از تأیید، محله و اطلاعات عمومی را بررسی کنید.'))return;
+    try{
+      const {error}=await supabase.from('public_listings').update({is_published:next}).eq('id',item.id);
+      if(error){setMessage('تغییر وضعیت انتشار انجام نشد.');return;}
+      setListings(items=>items.map(row=>row.id===item.id?{...row,is_published:next}:row));
+      setMessage(next?'فایل منتشر شد.':'فایل از انتشار خارج شد.');
+    }catch(error){setMessage('هنگام تغییر وضعیت انتشار خطای ارتباط رخ داد؛ وضعیت فایل را بروزرسانی کنید.');setRefresh(value=>value+1);}
+  }
+  async function deleteListing(item){
+    if(!window.confirm('فایل «'+item.title+'» حذف شود؟ این عملیات قابل بازگشت نیست.'))return;
+    const images=listingImages[item.id]||[];
+    try{
+      const {error}=await supabase.from('public_listings').delete().eq('id',item.id);
+      if(error){setMessage('حذف فایل انجام نشد. ابتدا وابستگی‌های آن را بررسی کنید.');return;}
+      setListingImages(current=>{const next={...current};delete next[item.id];return next;});
+      setListings(items=>items.filter(row=>row.id!==item.id));
+      const marker='/storage/v1/object/public/property-images/';
+      const paths=images.map(image=>image.image_url.includes(marker)?decodeURIComponent(image.image_url.split(marker)[1].split('?')[0]):null).filter(Boolean);
+      if(paths.length){
+        const cleanup=await supabase.storage.from('property-images').remove(paths);
+        setMessage(cleanup.error?'فایل ملکی حذف شد؛ پاک‌سازی برخی تصاویر ذخیره‌سازی نیازمند بررسی است.':'فایل و تصاویر وابسته حذف شدند.');
+      }else setMessage('فایل ملکی حذف شد.');
+    }catch(error){
+      setMessage('هنگام حذف فایل خطای ارتباط رخ داد؛ وضعیت فایل را بروزرسانی و دوباره بررسی کنید.');
+      setRefresh(value=>value+1);
+    }
+  }
   const ownerById=new Map(owners.map(owner=>[owner.id,owner]));const mappedListings=listings.filter(item=>item.latitude!=null&&item.longitude!=null&&Number.isFinite(Number(item.latitude))&&Number.isFinite(Number(item.longitude)));
   return <div className="modal-backdrop admin-backdrop"><section className="admin-dashboard" role="dialog" aria-modal="true" aria-label="پنل مدیریت">
     <header className="admin-dashboard-header"><div><span className="eyebrow">پنل مدیریت</span><h2>مدیریت ASGARI HOME</h2><small>{user.email}</small></div><div className="admin-actions"><button className="button button-light" onClick={()=>setRefresh(v=>v+1)}>بروزرسانی</button><button className="button button-outline" onClick={onLogout}><LogOut size={15}/> خروج</button><button className="icon-button" onClick={onClose} aria-label="بستن"><X/></button></div></header>
