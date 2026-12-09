@@ -4171,7 +4171,7 @@ class _OwnerManagementPageState extends State<OwnerManagementPage> {
   Future<void> deleteOwner(Map<String, dynamic> owner) async {
     final confirmed = await showDialog<bool>(context: context, builder: (dialogContext) => AlertDialog(
       title: const Text('حذف مالک'),
-      content: Text('اطلاعات \${owner['full_name']} حذف شود؟ ارتباط فایل‌ها حفظ می‌شود.'),
+      content: Text('اطلاعات ${owner['full_name']} حذف شود؟ ارتباط فایل‌ها حفظ می‌شود.'),
       actions: [
         TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('انصراف')),
         FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('حذف')),
@@ -4238,7 +4238,7 @@ class _OwnerManagementPageState extends State<OwnerManagementPage> {
                     Expanded(child: Text('شماره همراه: $ownerPhone')),
                     IconButton(tooltip: 'تماس با مالک', onPressed: () => callOwner(ownerPhone), icon: const Icon(Icons.phone, color: Colors.green)),
                   ]),
-                  if ((item['notes'] ?? '').toString().trim().isNotEmpty) Text('توضیحات: \${item['notes']}'),
+                  if ((item['notes'] ?? '').toString().trim().isNotEmpty) Text('توضیحات: ${item['notes']}'),
                 ]),
               ));
             },
