@@ -459,7 +459,7 @@ function App() {
             <p>خیر. برای حفظ حریم خصوصی، در بخش عمومی فقط محله و موقعیت تقریبی فایل نمایش داده می‌شود؛ نشانی و موقعیت دقیق عمومی نیست.</p>
           </details>
         </div>
-        <a className="local-seo-link" href="#listings">مشاهده فایل‌های ملکی منتشرشده در نهاوند <ArrowLeft size={15}/></a>
+        <a className="local-seo-link" href="#/listings">مشاهده فایل‌های ملکی منتشرشده در نهاوند <ArrowLeft size={15}/></a>
       </section>
       </>}
 
