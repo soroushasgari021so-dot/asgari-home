@@ -106,18 +106,37 @@ function ListingDetails({ item, onClose }) {
 }
 
 function PublicListingsMap({ listings }) {
+  const [search, setSearch] = useState('');
+  const [selectedId, setSelectedId] = useState('');
   const mapped = listings.filter(item => item.public_latitude != null && item.public_longitude != null && Number.isFinite(Number(item.public_latitude)) && Number.isFinite(Number(item.public_longitude)));
+  const visible = mapped.filter(item => {
+    const haystack = normalizeSearchText(`${item.title || ''} ${item.neighborhood || ''} ${item.property_type || ''} ${item.file_code || ''}`);
+    return haystack.includes(normalizeSearchText(search));
+  });
+  const selected = visible.find(item => String(item.id) === selectedId);
+  const shown = selected ? [selected] : visible;
   return <section className="map-section" id="map">
-    <div className="section-heading"><div><span className="eyebrow">موقعیت تقریبی فایل‌ها</span><h2>ملک‌ها را روی نقشه ببین</h2><p>موقعیت‌ها تقریبی هستند و نشانی دقیق ملک نمایش داده نمی‌شود.</p></div></div>
+    <div className="section-heading"><div><span className="eyebrow">موقعیت تقریبی فایل‌ها</span><h2>ملک‌ها را روی نقشه ببین</h2><p>موقعیت‌ها تقریبی هستند و نشانی دقیق ملک نمایش داده نمی‌شود.</p></div><span className="result-count">{money(visible.length)} موقعیت</span></div>
+    <div className="map-filter-panel">
+      <label className="map-search-field"><Search size={17}/><input value={search} onChange={event => {setSearch(event.target.value);setSelectedId('');}} placeholder="جستجو بر اساس عنوان، محله یا کد فایل…"/></label>
+      <label className="map-select-field">انتخاب یک فایل
+        <select value={selectedId} onChange={event => setSelectedId(event.target.value)}>
+          <option value="">نمایش همه فایل‌های پیدا شده</option>
+          {visible.map(item => <option key={item.id} value={String(item.id)}>{item.title || 'فایل ملکی'} · {item.neighborhood || 'نهاوند'} · {item.file_code || 'بدون کد'}</option>)}
+        </select>
+      </label>
+      {selected && <button type="button" className="map-show-all" onClick={() => setSelectedId('')}>نمایش همه موقعیت‌ها</button>}
+    </div>
     <div className="public-map">
       <MapContainer center={[34.19, 48.37]} zoom={13} scrollWheelZoom={false}>
         <TileLayer attribution='&copy; OpenStreetMap contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-        {mapped.map(item => <CircleMarker key={item.id} center={[Number(item.public_latitude), Number(item.public_longitude)]} radius={8} pathOptions={{ color: '#9f7d2d', fillColor: '#c7a34b', fillOpacity: 0.85 }}>
-          <Popup><b>{item.title || 'فایل ملکی'}</b><br/>{item.neighborhood || 'نهاوند'}<br/>{item.display_price || 'برای اطلاع از قیمت تماس بگیرید'}</Popup>
+        {shown.map(item => <CircleMarker key={item.id} center={[Number(item.public_latitude), Number(item.public_longitude)]} radius={selected ? 11 : 8} pathOptions={{ color: '#9f7d2d', fillColor: '#c7a34b', fillOpacity: 0.85 }} eventHandlers={{ click: () => setSelectedId(String(item.id)) }}>
+          <Popup><b>{item.title || 'فایل ملکی'}</b><br/>{item.neighborhood || 'نهاوند'}<br/>{item.display_price || 'برای اطلاع از قیمت تماس بگیرید'}<br/><span>کد فایل: {item.file_code || '—'}</span></Popup>
         </CircleMarker>)}
       </MapContainer>
-      {!mapped.length && <div className="map-empty">برای فایل‌های منتشرشده موقعیت تقریبی ثبت نشده است.</div>}
+      {!shown.length && <div className="map-empty">{mapped.length ? 'موقعیتی مطابق جستجوی شما پیدا نشد.' : 'برای فایل‌های منتشرشده موقعیت تقریبی ثبت نشده است.'}</div>}
     </div>
+    <p className="map-privacy-caption"><ShieldCheck size={15}/> برای حفظ حریم خصوصی، فقط موقعیت تقریبی و محله نمایش داده می‌شود.</p>
   </section>;
 }
 
