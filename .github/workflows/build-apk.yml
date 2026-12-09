@@ -17,6 +17,7 @@ on:
       - feature/performance-optimization
       - feature/property-request-form-improvements
       - feature/professional-platform-v2
+      - feature/asgari-home-app-parity
 
 permissions:
   contents: read
