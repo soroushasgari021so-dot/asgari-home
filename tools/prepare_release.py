@@ -16,6 +16,7 @@ once("title: 'ASGARI HOME',", "title: 'asgarihome',", "app title")
 
 if "final matchesSearch = search.isEmpty" not in source:
     if "final matchesSearch = search.isEmpty" not in source:
+    if "final matchesSearch = search.isEmpty" not in source:
     once(
     '''                final title = (item['title'] ?? '').toString();
                 final neighborhood =
@@ -38,14 +39,6 @@ if "final matchesSearch = search.isEmpty" not in source:
                     fileCode.contains(searchText);''',
     "public search"
     )
-once(
-'''                  detailRow(Icons.swap_horiz, 'نوع معامله', category),
-                  detailRow(Icons.home_work, 'نوع ملک', propertyType),''',
-'''                  detailRow(Icons.qr_code, 'کد فایل', fileCode),
-                  detailRow(Icons.swap_horiz, 'نوع معامله', category),
-                  detailRow(Icons.home_work, 'نوع ملک', propertyType),''',
-"details code row"
-)
 admin_code_label = "کد فایل: ${item['file_code']}"
 if admin_code_label not in source:
     once(
