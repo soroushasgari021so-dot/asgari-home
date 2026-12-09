@@ -4205,18 +4205,24 @@ class _OwnerManagementPageState extends State<OwnerManagementPage> {
           onChanged: (value) => setState(() => searchText = normalizeDigits(value.trim()).toLowerCase()),
         )),
         Expanded(child: FutureBuilder<List<Map<String, dynamic>>>(future: ownersFuture, builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator(color: gold));
-          if (snapshot.hasError) return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Text('دریافت بانک مالکین ممکن نشد.'),
-            TextButton(onPressed: refreshOwners, child: const Text('تلاش دوباره')),
-          ]));
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator(color: gold));
+          }
+          if (snapshot.hasError) {
+            return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const Text('دریافت بانک مالکین ممکن نشد.'),
+              TextButton(onPressed: refreshOwners, child: const Text('تلاش دوباره')),
+            ]));
+          }
           final all = snapshot.data ?? [];
           final items = all.where((item) {
             final fullName = (item['full_name'] ?? '').toString().toLowerCase();
             final ownerPhone = normalizeDigits((item['phone'] ?? '').toString());
             return searchText.isEmpty || fullName.contains(searchText) || ownerPhone.contains(searchText);
           }).toList();
-          if (items.isEmpty) return Center(child: Text(all.isEmpty ? 'هنوز مالکی ثبت نشده است.' : 'موردی با این جستجو پیدا نشد.'));
+          if (items.isEmpty) {
+            return Center(child: Text(all.isEmpty ? 'هنوز مالکی ثبت نشده است.' : 'موردی با این جستجو پیدا نشد.'));
+          }
           return RefreshIndicator(onRefresh: refreshOwners, child: ListView.builder(
             padding: const EdgeInsets.fromLTRB(12, 4, 12, 90), itemCount: items.length,
             itemBuilder: (context, index) {
