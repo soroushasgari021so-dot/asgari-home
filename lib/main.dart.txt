@@ -4,15 +4,20 @@ import 'dart:io';
 
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart' hide Text, TextAlign, TextStyle;
-import 'package:latlong2/latlong.dart' hide Text, TextAlign, TextStyle;
-import 'package:flutter/services.dart' hide Text, TextAlign, TextStyle;
-import 'package:shared_preferences/shared_preferences.dart' hide Text, TextAlign, TextStyle;
-import 'package:package_info_plus/package_info_plus.dart' hide Text, TextAlign, TextStyle;
-import 'package:persian_datetimepickers/persian_datetimepickers.dart' hide Text, TextAlign, TextStyle;
-import 'package:image_picker/image_picker.dart' hide Text, TextAlign, TextStyle;
-import 'package:supabase_flutter/supabase_flutter.dart' hide Text, TextAlign, TextStyle;
-import 'package:url_launcher/url_launcher.dart' hide Text, TextAlign, TextStyle;
+import 'package:flutter/material.dart' as material;
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:persian_datetimepickers/persian_datetimepickers.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+typedef Text = material.Text;
+typedef TextAlign = material.TextAlign;
+typedef TextStyle = material.TextStyle;
 
 const String supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const String supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
