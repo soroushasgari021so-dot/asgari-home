@@ -267,3 +267,21 @@
 :root[data-theme="dark"] .listing-results-toolbar{background:#24221d;border-color:#403b30}
 :root[data-theme="dark"] .listing-results-toolbar>span{color:#c3bfb4}
 :root[data-theme="dark"] .listing-results-toolbar select{background:#1e1d19;border-color:#4b4435;color:#e4dfd3}
+
+
+/* Public map discovery controls and categorized customer tools. */
+.map-filter-panel{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(240px,1fr) auto;align-items:end;gap:12px;margin:0 0 14px;padding:15px;background:var(--surface,#fff);border:1px solid var(--line)}
+.map-search-field{height:44px;display:flex;align-items:center;gap:9px;padding:0 12px;border:1px solid var(--line);color:var(--gold-dark)}
+.map-search-field input{width:100%;height:100%;border:0;outline:0;background:transparent;color:var(--text);font:inherit;font-size:11px}
+.map-select-field{display:flex;flex-direction:column;gap:6px;color:var(--muted);font-size:10px}
+.map-select-field select{height:44px;max-width:100%;padding:0 10px;border:1px solid var(--line);background:var(--surface,#fff);color:var(--text);font:inherit;font-size:11px;outline:none}
+.map-show-all{height:44px;padding:0 14px;border:1px solid #d9c99f;background:#fbf8ef;color:#76591e;font:inherit;font-size:10px;cursor:pointer;white-space:nowrap}
+.map-privacy-caption{display:flex;align-items:center;gap:7px;margin:10px 0 0;color:var(--muted);font-size:10px;line-height:1.8}
+.map-privacy-caption svg{color:var(--gold-dark);flex:0 0 auto}
+.tool-category-tag{display:inline-flex;margin-bottom:5px;padding:4px 8px;background:#f7f3e8;color:#866622;font-size:9px;border-radius:3px}
+.tool-card-heading>div{min-width:0}
+:root[data-theme="dark"] .map-filter-panel{background:#24221d;border-color:#403b30}
+:root[data-theme="dark"] .map-search-field input,:root[data-theme="dark"] .map-select-field select{color:#e7e1d5}
+:root[data-theme="dark"] .map-select-field select{background:#1e1d19}
+:root[data-theme="dark"] .tool-category-tag{background:#383123;color:#dfc27c}
+@media(max-width:760px){.map-filter-panel{grid-template-columns:1fr;padding:11px;gap:10px}.map-show-all{width:100%}.map-search-field,.map-select-field select{height:42px}}
