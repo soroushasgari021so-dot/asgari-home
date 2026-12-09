@@ -259,6 +259,7 @@ function App() {
   const [maxArea, setMaxArea] = useState('');
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
+  const [sortOrder, setSortOrder] = useState('newest');
   const [showRequest, setShowRequest] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
   const [selectedListing, setSelectedListing] = useState(null);
@@ -343,6 +344,16 @@ function App() {
       && (!minPrice || (priceValue !== null && priceValue >= toNumber(minPrice)))
       && (!maxPrice || (priceValue !== null && priceValue <= toNumber(maxPrice)));
   }), [listings, query, category, propertyType, neighborhood, minArea, maxArea, minPrice, maxPrice]);
+  const sortedFiltered = useMemo(() => [...filtered].sort((a, b) => {
+    if (sortOrder === 'newest') return new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime();
+    const priceOf = item => toNumber((item.category || item.deal_type) === 'فروش' ? (item.sale_price ?? item.price) : (item.monthly_rent ?? item.deposit_amount ?? item.mortgage));
+    const areaOf = item => toNumber(item.area ?? item.area_m2);
+    const av = sortOrder.startsWith('price') ? priceOf(a) : areaOf(a);
+    const bv = sortOrder.startsWith('price') ? priceOf(b) : areaOf(b);
+    if (av === null) return 1;
+    if (bv === null) return -1;
+    return sortOrder.endsWith('asc') ? av - bv : bv - av;
+  }), [filtered, sortOrder]);
 
   return <>
     <header className="site-header">
@@ -414,7 +425,8 @@ function App() {
       {page === "map" && error && <div className="empty-state">{error}<button type="button" className="button button-light" onClick={() => setReloadKey(value => value + 1)}>تلاش دوباره</button></div>}
       {page === "listings" && <>
       <section className="listings-section" id="listings"><div className="section-heading"><div><span className="eyebrow">فایل‌های املاک عسگری</span><h2>فرصت‌های ملکی منتخب</h2><p>فایل‌های منتشرشده را بررسی کن و برای اطلاعات بیشتر با ما در ارتباط باش.</p></div><span className="result-count">{loading ? '…' : `${money(filtered.length)} فایل`}</span></div>
-        {loading ? <div className="empty-state">در حال دریافت فایل‌های ملکی…</div> : error ? <div className="empty-state"><b>{error}</b><button type="button" className="button button-light" onClick={() => setReloadKey(value => value + 1)}>تلاش دوباره</button></div> : filtered.length ? <div className="listing-grid">{filtered.map(item => <ListingCard key={item.id} item={item} onOpen={setSelectedListing}/>)}</div> : <div className="empty-state"><Building2 size={32}/><b>فایلی مطابق جستجوی شما پیدا نشد</b><span>عبارت دیگری جستجو کنید یا درخواست ملک ثبت کنید.</span><button className="button button-primary" onClick={() => setShowRequest(true)}>ثبت درخواست ملک</button></div>}
+        <div className="listing-results-toolbar"><span><SlidersHorizontal size={16}/> مرتب‌سازی نمایش فایل‌ها</span><select aria-label="مرتب‌سازی فایل‌ها" value={sortOrder} onChange={e => setSortOrder(e.target.value)}><option value="newest">جدیدترین فایل‌ها</option><option value="price-asc">قیمت: از کم به زیاد</option><option value="price-desc">قیمت: از زیاد به کم</option><option value="area-desc">متراژ: از زیاد به کم</option><option value="area-asc">متراژ: از کم به زیاد</option></select></div>
+        {loading ? <div className="empty-state">در حال دریافت فایل‌های ملکی…</div> : error ? <div className="empty-state"><b>{error}</b><button type="button" className="button button-light" onClick={() => setReloadKey(value => value + 1)}>تلاش دوباره</button></div> : filtered.length ? <div className="listing-grid">{sortedFiltered.map(item => <ListingCard key={item.id} item={item} onOpen={setSelectedListing}/>)}</div> : <div className="empty-state"><Building2 size={32}/><b>فایلی مطابق جستجوی شما پیدا نشد</b><span>عبارت دیگری جستجو کنید یا درخواست ملک ثبت کنید.</span><button className="button button-primary" onClick={() => setShowRequest(true)}>ثبت درخواست ملک</button></div>}
       </section>
 
 
