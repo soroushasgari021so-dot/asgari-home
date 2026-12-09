@@ -3941,7 +3941,6 @@ class _CustomerFollowUpPageState extends State<CustomerFollowUpPage> {
 
 class AdminOverviewPage extends StatefulWidget {
   const AdminOverviewPage({super.key});
-
   @override
   State<AdminOverviewPage> createState() => _AdminOverviewPageState();
 }
@@ -3963,25 +3962,21 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
       client.from('owners').select('id'),
       client.from('customers').select('id,follow_up_date,status'),
     ]);
-
     final requests = List<Map<String, dynamic>>.from(results[0]);
     final listings = List<Map<String, dynamic>>.from(results[1]);
     final owners = List<Map<String, dynamic>>.from(results[2]);
     final customers = List<Map<String, dynamic>>.from(results[3]);
-    final today = DateTime.now();
-    final todayOnly = DateTime(today.year, today.month, today.day);
-
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
     final overdue = customers.where((customer) {
       final raw = customer['follow_up_date']?.toString();
       final date = raw == null ? null : DateTime.tryParse(raw);
       if (date == null) return false;
       final normalized = DateTime(date.year, date.month, date.day);
       final status = (customer['status'] ?? '').toString();
-      return normalized.isBefore(todayOnly) &&
-          status != 'معامله انجام شد' &&
-          status != 'بایگانی';
+      return normalized.isBefore(today) &&
+          status != 'معامله انجام شد' && status != 'بایگانی';
     }).length;
-
     return {
       'requests': requests.where((item) => item['status'] != 'انجام شد').length,
       'listings': listings.where((item) => item['is_published'] == true).length,
@@ -3996,31 +3991,34 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
     await next;
   }
 
-  Widget metricCard(BuildContext context, String title, int value, IconData icon, Color accent, VoidCallback onTap) {
+  void open(Widget page) {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => page));
+  }
+
+  Widget metricCard(String title, int value, IconData icon, Color accent, VoidCallback onTap) {
+    final width = MediaQuery.of(context).size.width > 600
+        ? 250.0
+        : (MediaQuery.of(context).size.width - 44) / 2;
     return SizedBox(
-      width: MediaQuery.of(context).size.width > 600 ? 250 : (MediaQuery.of(context).size.width - 44) / 2,
+      width: width,
       child: Card(
-        elevation: 1,
         margin: EdgeInsets.zero,
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(children: [
-                  Icon(icon, color: accent, size: 22),
-                  const Spacer(),
-                  const Icon(Icons.arrow_back_ios_new, size: 14, color: Colors.grey),
-                ]),
-                const SizedBox(height: 14),
-                Text(value.toString(), style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 4),
-                Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-              ],
-            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Icon(icon, color: accent, size: 22),
+                const Spacer(),
+                const Icon(Icons.arrow_back_ios_new, size: 14, color: Colors.grey),
+              ]),
+              const SizedBox(height: 14),
+              Text(value.toString(), style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 4),
+              Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+            ]),
           ),
         ),
       ),
@@ -4034,9 +4032,7 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
       child: Scaffold(
         appBar: AppBar(
           title: const Text('خلاصه دفتر'),
-          actions: [
-            IconButton(tooltip: 'به‌روزرسانی', onPressed: refresh, icon: const Icon(Icons.refresh)),
-          ],
+          actions: [IconButton(tooltip: 'به‌روزرسانی', onPressed: refresh, icon: const Icon(Icons.refresh))],
         ),
         body: FutureBuilder<Map<String, int>>(
           future: summaryFuture,
@@ -4045,16 +4041,11 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
               return const Center(child: CircularProgressIndicator(color: gold));
             }
             if (snapshot.hasError) {
-              return Center(child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  const Icon(Icons.cloud_off_outlined, size: 42, color: Colors.grey),
-                  const SizedBox(height: 10),
-                  const Text('دریافت خلاصه دفتر ممکن نشد.'),
-                  const SizedBox(height: 8),
-                  TextButton.icon(onPressed: refresh, icon: const Icon(Icons.refresh), label: const Text('تلاش دوباره')),
-                ]),
-              ));
+              return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.cloud_off_outlined, size: 42, color: Colors.grey),
+                const Text('دریافت خلاصه دفتر ممکن نشد.'),
+                TextButton.icon(onPressed: refresh, icon: const Icon(Icons.refresh), label: const Text('تلاش دوباره')),
+              ]));
             }
             final values = snapshot.data ?? const <String, int>{};
             return RefreshIndicator(
@@ -4075,40 +4066,24 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
                     ]),
                   ),
                   const SizedBox(height: 16),
-                  Wrap(
-                    spacing: 12,
-                    runSpacing: 12,
-                    children: [
-                      metricCard(context, 'درخواست‌های در انتظار', values['requests'] ?? 0, Icons.assignment_outlined, Colors.orange, () {
-                        Navigator.push(context, MaterialPageRoute(builder: (_) => const PropertyRequestsAdminPage()));
-                      }),
-                      metricCard(context, 'فایل‌های منتشرشده', values['listings'] ?? 0, Icons.apartment_outlined, Colors.green, () {
-                        Navigator.pop(context);
-                      }),
-                      metricCard(context, 'بانک مالکین', values['owners'] ?? 0, Icons.badge_outlined, Colors.blue, () {
-                        Navigator.push(context, MaterialPageRoute(builder: (_) => const OwnerManagementPage()));
-                      }),
-                      metricCard(context, 'پیگیری‌های سررسیدشده', values['overdue'] ?? 0, Icons.notifications_active_outlined, Colors.red, () {
-                        Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerFollowUpPage()));
-                      }),
-                    ],
-                  ),
+                  Wrap(spacing: 12, runSpacing: 12, children: [
+                    metricCard('درخواست‌های در انتظار', values['requests'] ?? 0, Icons.assignment_outlined, Colors.orange,
+                        () => open(const PropertyRequestsAdminPage())),
+                    metricCard('فایل‌های منتشرشده', values['listings'] ?? 0, Icons.apartment_outlined, Colors.green,
+                        () => Navigator.pop(context)),
+                    metricCard('بانک مالکین', values['owners'] ?? 0, Icons.badge_outlined, Colors.blue,
+                        () => open(const OwnerManagementPage())),
+                    metricCard('پیگیری‌های سررسیدشده', values['overdue'] ?? 0, Icons.notifications_active_outlined, Colors.red,
+                        () => open(const CustomerFollowUpPage())),
+                  ]),
                   const SizedBox(height: 22),
                   const Text('دسترسی سریع', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 10),
                   Wrap(spacing: 8, runSpacing: 8, children: [
-                    ActionChip(avatar: const Icon(Icons.assignment_outlined), label: const Text('درخواست‌ها'), onPressed: () {
-                      Navigator.push(context, MaterialPageRoute(builder: (_) => const PropertyRequestsAdminPage()));
-                    }),
-                    ActionChip(avatar: const Icon(Icons.map_outlined), label: const Text('نقشه دقیق'), onPressed: () {
-                      Navigator.push(context, MaterialPageRoute(builder: (_) => const PropertyMapPage(isAdmin: true)));
-                    }),
-                    ActionChip(avatar: const Icon(Icons.people_outline), label: const Text('مشتریان'), onPressed: () {
-                      Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerManagementPage()));
-                    }),
-                    ActionChip(avatar: const Icon(Icons.notifications_active_outlined), label: const Text('یادآوری‌ها'), onPressed: () {
-                      Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerFollowUpPage()));
-                    }),
+                    ActionChip(avatar: const Icon(Icons.assignment_outlined), label: const Text('درخواست‌ها'), onPressed: () => open(const PropertyRequestsAdminPage())),
+                    ActionChip(avatar: const Icon(Icons.map_outlined), label: const Text('نقشه دقیق'), onPressed: () => open(const PropertyMapPage(isAdmin: true))),
+                    ActionChip(avatar: const Icon(Icons.people_outline), label: const Text('مشتریان'), onPressed: () => open(const CustomerManagementPage())),
+                    ActionChip(avatar: const Icon(Icons.notifications_active_outlined), label: const Text('یادآوری‌ها'), onPressed: () => open(const CustomerFollowUpPage())),
                   ]),
                 ],
               ),
@@ -4125,7 +4100,6 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
 
 class OwnerManagementPage extends StatefulWidget {
   const OwnerManagementPage({super.key});
-
   @override
   State<OwnerManagementPage> createState() => _OwnerManagementPageState();
 }
@@ -4160,7 +4134,6 @@ class _OwnerManagementPageState extends State<OwnerManagementPage> {
     final notes = TextEditingController(text: owner?['notes']?.toString() ?? '');
     var saving = false;
     String? errorText;
-
     final saved = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
@@ -4170,7 +4143,7 @@ class _OwnerManagementPageState extends State<OwnerManagementPage> {
           content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
             TextField(controller: name, textDirection: TextDirection.rtl, decoration: const InputDecoration(labelText: 'نام و نام خانوادگی *')),
             const SizedBox(height: 10),
-            TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'شماره همراه'), textDirection: TextDirection.ltr),
+            TextField(controller: phone, keyboardType: TextInputType.phone, textDirection: TextDirection.ltr, decoration: const InputDecoration(labelText: 'شماره همراه')),
             const SizedBox(height: 10),
             TextField(controller: notes, minLines: 2, maxLines: 4, decoration: const InputDecoration(labelText: 'توضیحات')),
             if (errorText != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(errorText!, style: const TextStyle(color: Colors.red))),
@@ -4180,12 +4153,169 @@ class _OwnerManagementPageState extends State<OwnerManagementPage> {
             FilledButton(
               onPressed: saving ? null : () async {
                 final fullName = name.text.trim();
-                final normalized = normalizeDigits(phone.text.trim()).replaceAll(RegExp(r'[\s()+-]'), '').replaceFirst(RegExp(r'^0098'), '0').replaceFirst(RegExp(r'^98'), '0');
+                final normalized = normalizeDigits(phone.text.trim())
+                    .replaceAll(RegExp(r'[\s()+-]'), '')
+                    .replaceFirst(RegExp(r'^0098'), '0')
+                    .replaceFirst(RegExp(r'^98'), '0');
                 if (fullName.isEmpty) {
                   setDialogState(() => errorText = 'نام مالک الزامی است.');
                   return;
                 }
-                if (normalized.isNotEmpty && !RegExp(r'^09\d{9}
+                if (normalized.isNotEmpty && !RegExp(r'^09\d{9}$').hasMatch(normalized)) {
+                  setDialogState(() => errorText = 'شماره همراه باید معتبر و با 09 شروع شود.');
+                  return;
+                }
+                setDialogState(() { saving = true; errorText = null; });
+                try {
+                  final payload = {
+                    'full_name': fullName,
+                    'phone': normalized.isEmpty ? null : normalized,
+                    'notes': notes.text.trim().isEmpty ? null : notes.text.trim(),
+                  };
+                  final client = Supabase.instance.client;
+                  if (owner == null) {
+                    await client.from('owners').insert(payload);
+                  } else {
+                    await client.from('owners').update(payload).eq('id', owner['id']);
+                  }
+                  if (dialogContext.mounted) Navigator.pop(dialogContext, true);
+                } catch (e) {
+                  setDialogState(() {
+                    saving = false;
+                    errorText = 'ذخیره مالک انجام نشد؛ دسترسی مدیر را بررسی کنید.';
+                  });
+                }
+              },
+              child: Text(saving ? 'در حال ذخیره...' : 'ذخیره مالک'),
+            ),
+          ],
+        ),
+      ),
+    );
+    name.dispose();
+    phone.dispose();
+    notes.dispose();
+    if (saved == true && mounted) {
+      await refreshOwners();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اطلاعات مالک ذخیره شد.')));
+    }
+  }
+
+  Future<void> deleteOwner(Map<String, dynamic> owner) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('حذف مالک'),
+        content: Text('اطلاعات «' + (owner['full_name'] ?? '').toString() + '» حذف شود؟ در صورت اتصال به فایل، دیتابیس اجازه حذف نخواهد داد.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('انصراف')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('حذف')),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await Supabase.instance.client.from('owners').delete().eq('id', owner['id']);
+      await refreshOwners();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('مالک حذف شد.')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('حذف مالک ممکن نشد؛ ابتدا ارتباط فایل‌های متصل را بررسی کنید.')));
+    }
+  }
+
+  Future<void> callOwner(String phone) async {
+    final normalized = normalizeDigits(phone.trim());
+    if (normalized.isEmpty) return;
+    await launchUrl(Uri(scheme: 'tel', path: normalized), mode: LaunchMode.externalApplication);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('بانک مالکین'),
+          actions: [IconButton(tooltip: 'به‌روزرسانی', onPressed: refreshOwners, icon: const Icon(Icons.refresh))],
+        ),
+        floatingActionButton: FloatingActionButton.extended(
+          backgroundColor: black,
+          foregroundColor: gold,
+          onPressed: () => editOwner(),
+          icon: const Icon(Icons.person_add_alt_1),
+          label: const Text('ثبت مالک'),
+        ),
+        body: Column(children: [
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: TextField(
+              decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'جستجو در نام یا شماره مالک...'),
+              onChanged: (value) => setState(() => searchText = normalizeDigits(value.trim()).toLowerCase()),
+            ),
+          ),
+          Expanded(child: FutureBuilder<List<Map<String, dynamic>>>(
+            future: ownersFuture,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator(color: gold));
+              if (snapshot.hasError) return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+                const Text('دریافت بانک مالکین ممکن نشد.'),
+                TextButton(onPressed: refreshOwners, child: const Text('تلاش دوباره')),
+              ]));
+              final all = snapshot.data ?? [];
+              final items = all.where((item) {
+                final fullName = (item['full_name'] ?? '').toString().toLowerCase();
+                final ownerPhone = normalizeDigits((item['phone'] ?? '').toString());
+                return searchText.isEmpty || fullName.contains(searchText) || ownerPhone.contains(searchText);
+              }).toList();
+              if (items.isEmpty) return Center(child: Text(all.isEmpty ? 'هنوز مالکی ثبت نشده است.' : 'موردی با این جستجو پیدا نشد.'));
+              return RefreshIndicator(
+                onRefresh: refreshOwners,
+                child: ListView.builder(
+                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 90),
+                  itemCount: items.length,
+                  itemBuilder: (context, index) {
+                    final item = items[index];
+                    final ownerPhone = (item['phone'] ?? '').toString();
+                    return Card(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Row(children: [
+                            const CircleAvatar(backgroundColor: black, child: Icon(Icons.person_outline, color: gold)),
+                            const SizedBox(width: 10),
+                            Expanded(child: Text((item['full_name'] ?? 'بدون نام').toString(), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16))),
+                            PopupMenuButton<String>(
+                              onSelected: (value) {
+                                if (value == 'edit') editOwner(item);
+                                if (value == 'delete') deleteOwner(item);
+                              },
+                              itemBuilder: (_) => const [
+                                PopupMenuItem(value: 'edit', child: Text('ویرایش')),
+                                PopupMenuItem(value: 'delete', child: Text('حذف')),
+                              ],
+                            ),
+                          ]),
+                          if (ownerPhone.isNotEmpty) Row(children: [
+                            Expanded(child: Text('شماره همراه: ' + ownerPhone)),
+                            IconButton(tooltip: 'تماس با مالک', onPressed: () => callOwner(ownerPhone), icon: const Icon(Icons.phone, color: Colors.green)),
+                          ]),
+                          if ((item['notes'] ?? '').toString().trim().isNotEmpty)
+                            Text('توضیحات: ' + item['notes'].toString()),
+                        ]),
+                      ),
+                    );
+                  },
+                ),
+              );
+            },
+          )),
+        ]),
+      ),
+    );
+  }
+}
+
 
 class CustomerHomeContent extends StatefulWidget {
   const CustomerHomeContent({super.key});
