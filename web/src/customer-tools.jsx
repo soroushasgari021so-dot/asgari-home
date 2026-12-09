@@ -24,15 +24,15 @@ export function CustomerTools() {
   const net = gross - costs - landValue;
   const ownerAmount = net * Math.min(100, num(ownerShare)) / 100;
   const field = (label, value, setter, hint) => <label className="tool-field">{label}<input type="text" inputMode="numeric" value={value} onChange={e => setter(e.target.value)}/>{hint && <small>{hint}</small>}</label>;
-  return <section className="customer-tools" id="tools">
+  return <section className="customer-tools" id="customer-tools">
     <div className="section-heading"><div><span className="eyebrow">ابزارهای کاربردی مشتریان</span><h2>محاسبه و تصمیم‌گیری آسان‌تر</h2><p>ابزارهای اولیه برای برآورد هزینه‌ها و بررسی گزینه‌های ملکی</p></div></div>
     <div className="tools-grid">
-      <article className="tool-card"><div className="tool-card-heading"><span className="tool-icon"><Calculator size={22}/></span><div><h3>تبدیل رهن و اجاره</h3><p>محاسبه معادل تقریبی رهن و اجاره با نرخ دلخواه</p></div></div>
+      <article className="tool-card" id="rent-calculator"><div className="tool-card-heading"><span className="tool-icon"><Calculator size={22}/></span><div><h3>تبدیل رهن و اجاره</h3><p>محاسبه معادل تقریبی رهن و اجاره با نرخ دلخواه</p></div></div>
         <div className="tool-fields">{field('مبلغ رهن (تومان)',deposit,setDeposit)}{field('اجاره ماهانه (تومان)',rent,setRent)}{field('مبلغ رهن معادل یک میلیون تومان اجاره ماهانه (تومان)',ratio,setRatio,'مثلاً نرخ ۳۰٬۰۰۰٬۰۰۰ یعنی هر یک میلیون تومان اجاره ماهانه معادل ۳۰ میلیون تومان رهن است.')}</div>
         <div className="tool-results"><div><small>اجاره معادل مبلغ رهن</small><strong>{money(rentEquivalent)} تومان در ماه</strong></div><div><small>رهن معادل اجاره واردشده</small><strong>{money(depositEquivalent)} تومان</strong></div></div>
         <p className="tool-disclaimer">این محاسبه صرفاً برآورد است؛ نرخ تبدیل در هر معامله ممکن است متفاوت باشد.</p>
       </article>
-      <article className="tool-card"><div className="tool-card-heading"><span className="tool-icon"><Building2 size={22}/></span><div><h3>برآورد مشارکت در ساخت</h3><p>محاسبه اولیه ارزش فروش، هزینه ساخت و سهم طرفین</p></div></div>
+      <article className="tool-card" id="construction-calculator"><div className="tool-card-heading"><span className="tool-icon"><Building2 size={22}/></span><div><h3>برآورد مشارکت در ساخت</h3><p>محاسبه اولیه ارزش فروش، هزینه ساخت و سهم طرفین</p></div></div>
         <div className="tool-fields">{field('مساحت زمین (مترمربع)',landArea,setLandArea)}{field('ارزش هر متر زمین (تومان)',landPrice,setLandPrice)}{field('زیربنای کل قابل ساخت (مترمربع)',buildArea,setBuildArea)}{field('هزینه ساخت هر متر (تومان)',buildCost,setBuildCost)}{field('قیمت فروش هر متر (تومان)',salePrice,setSalePrice)}{field('درصد سهم مالک از سود برآوردی',ownerShare,setOwnerShare)}</div>
         <div className="tool-results"><div><small>ارزش زمین</small><strong>{money(landValue)} تومان</strong></div><div><small>ارزش فروش برآوردی</small><strong>{money(gross)} تومان</strong></div><div><small>هزینه ساخت برآوردی</small><strong>{money(costs)} تومان</strong></div><div><small>سود/مازاد اولیه پس از کسر ارزش زمین</small><strong>{money(net)} تومان</strong></div><div><small>سهم مالک / سازنده از مازاد</small><strong>{money(ownerAmount)} / {money(net-ownerAmount)} تومان</strong></div></div>
         <p className="tool-disclaimer">برآورد ساده است و هزینه‌های عوارض، مجوز، مالیات، مشاعات، خواب سرمایه، تأمین مالی و جزئیات قرارداد را لحاظ نمی‌کند؛ جایگزین کارشناسی و قرارداد رسمی نیست.</p>
