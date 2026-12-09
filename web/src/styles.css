@@ -149,3 +149,37 @@
 .details-gallery-thumbs button.active{border:2px solid #b18b36;opacity:1}
 .details-gallery-thumbs img{width:100%;height:100%;object-fit:cover}
 @media(max-width:600px){.admin-exact-map{height:340px}.listing-details-modal .details-image{max-height:260px}}
+
+
+/* Homepage customer quick access: scoped visual enhancement only. */
+.quick-access{max-width:1180px;margin:42px auto 26px;padding:0 0 6px;scroll-margin-top:100px}
+.quick-access-heading{text-align:center;margin:0 auto 20px}
+.quick-access-heading h2{font-size:23px;line-height:1.8;margin:5px 0;color:var(--ink)}
+.quick-access-heading p{font-size:11px;line-height:2;color:var(--muted);margin:0}
+.quick-access-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.quick-access-card{min-width:0;min-height:112px;padding:16px 13px;display:flex;align-items:center;gap:11px;text-align:right;background:#fff;border:1px solid var(--line);border-radius:7px;color:var(--ink);font:inherit;cursor:pointer;transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
+.quick-access-card:hover{transform:translateY(-3px);border-color:#c7a34b;box-shadow:0 10px 24px #342b1710}
+.quick-access-icon{width:43px;height:43px;flex:0 0 43px;display:grid;place-items:center;border-radius:6px;background:#f5f0e3;color:var(--gold-dark)}
+.quick-access-card>span:nth-child(2){min-width:0;flex:1}
+.quick-access-card b,.quick-access-card small{display:block}
+.quick-access-card b{font-size:11px;line-height:1.8}
+.quick-access-card small{font-size:9px;line-height:1.8;color:var(--muted);margin-top:3px}
+.quick-access-arrow{flex:0 0 auto;color:var(--gold-dark)}
+#customer-tools,#rent-calculator,#construction-calculator,#map,#listings{scroll-margin-top:104px}
+.customer-tools{margin-top:42px}
+.map-section{margin-top:42px}
+@media(max-width:1250px){.quick-access{margin-left:5.5%;margin-right:5.5%}}
+@media(max-width:900px){.quick-access-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:600px){
+.quick-access{margin-top:28px;margin-bottom:12px}
+.quick-access-heading{margin-bottom:14px}
+.quick-access-heading h2{font-size:19px}
+.quick-access-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.quick-access-card{min-height:96px;padding:12px 9px;gap:8px}
+.quick-access-icon{width:36px;height:36px;flex-basis:36px}
+.quick-access-icon svg{width:19px;height:19px}
+.quick-access-card b{font-size:10px}
+.quick-access-card small{font-size:8px}
+.quick-access-arrow{width:13px}
+}
+@media(max-width:360px){.quick-access-grid{grid-template-columns:1fr}}
