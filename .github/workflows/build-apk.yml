@@ -1,7 +1,7 @@
 
 name: Build ASGARI HOME app parity APK
 # CI validation for the dedicated update branch and pull requests.
-# Performance branch validation: bounded uploads and concurrent map reads.
+# App parity branch: validate the native Flutter experience against the web feature set.
 
 on:
   workflow_dispatch:
