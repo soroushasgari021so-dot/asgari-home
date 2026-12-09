@@ -1192,7 +1192,9 @@ void initState() {
       ),
     );
 
-    if (confirmed != true) return;
+    if (confirmed != true) {
+      return;
+    }
 
     try {
       await Supabase.instance.client
@@ -4067,7 +4069,9 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
     child: Scaffold(
       appBar: AppBar(title: const Text('خلاصه دفتر'), actions: [IconButton(onPressed: refresh, icon: const Icon(Icons.refresh))]),
       body: FutureBuilder<Map<String, int>>(future: summaryFuture, builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator(color: gold));
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator(color: gold));
+        }
         if (snapshot.hasError) return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
           const Icon(Icons.cloud_off_outlined, size: 42, color: Colors.grey),
           const Text('دریافت خلاصه دفتر ممکن نشد.'),
@@ -4167,7 +4171,7 @@ class _OwnerManagementPageState extends State<OwnerManagementPage> {
   Future<void> deleteOwner(Map<String, dynamic> owner) async {
     final confirmed = await showDialog<bool>(context: context, builder: (dialogContext) => AlertDialog(
       title: const Text('حذف مالک'),
-      content: Text('اطلاعات ' + (owner['full_name'] ?? '').toString() + ' حذف شود؟ ارتباط فایل‌ها حفظ می‌شود.'),
+      content: Text('اطلاعات \${owner['full_name']} حذف شود؟ ارتباط فایل‌ها حفظ می‌شود.'),
       actions: [
         TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('انصراف')),
         FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('حذف')),
@@ -4231,10 +4235,10 @@ class _OwnerManagementPageState extends State<OwnerManagementPage> {
                     ]),
                   ]),
                   if (ownerPhone.isNotEmpty) Row(children: [
-                    Expanded(child: Text('شماره همراه: ' + ownerPhone)),
+                    Expanded(child: Text('شماره همراه: $ownerPhone')),
                     IconButton(tooltip: 'تماس با مالک', onPressed: () => callOwner(ownerPhone), icon: const Icon(Icons.phone, color: Colors.green)),
                   ]),
-                  if ((item['notes'] ?? '').toString().trim().isNotEmpty) Text('توضیحات: ' + item['notes'].toString()),
+                  if ((item['notes'] ?? '').toString().trim().isNotEmpty) Text('توضیحات: \${item['notes']}'),
                 ]),
               ));
             },
