@@ -269,7 +269,7 @@ function App() {
   const [adminUser, setAdminUser] = useState(null);
   const [page, setPage] = useState(() => {
     const route = window.location.hash.replace(/^#\/?/, '').split('/')[0];
-    return ['home', 'listings', 'services', 'about'].includes(route) ? route : 'home';
+    return ['home', 'listings', 'map', 'services', 'about'].includes(route) ? route : 'home';
   });
 
   useEffect(() => {
@@ -348,13 +348,13 @@ function App() {
     <header className="site-header">
       <a className="brand" href="#home" aria-label="املاک عسگری نهاوند - ASGARI HOME"><img className="brand-logo" src={`${import.meta.env.BASE_URL}asgari_logo.png`} alt="لوگوی رسمی املاک عسگری نهاوند - ASGARI HOME"/><span className="brand-copy"><b>املاک عسگری نهاوند</b><small>ASGARI HOME</small></span></a>
       <nav className={mobileMenu ? 'nav-links open' : 'nav-links'}>
-        <a href="#/home" onClick={() => setMobileMenu(false)}>خانه</a><a href="#/listings" onClick={() => setMobileMenu(false)}>فایل‌های ملکی</a><a href="#/services" onClick={() => setMobileMenu(false)}>خدمات مشتریان</a><a href="#/about" onClick={() => setMobileMenu(false)}>درباره ما و تماس</a>
+        <a href="#/home" onClick={() => setMobileMenu(false)}>خانه</a><a href="#/listings" onClick={() => setMobileMenu(false)}>فایل‌های ملکی</a><a href="#/services" onClick={() => setMobileMenu(false)}>ابزارهای مشتریان</a><a href="#/map" onClick={() => setMobileMenu(false)}>نقشه املاک</a><a href="#/about" onClick={() => setMobileMenu(false)}>درباره ما و تماس</a>
       </nav>
       <div className="header-actions"><ThemeToggle theme={theme} setTheme={setTheme}/><button className="button button-outline admin-entry" onClick={() => adminUser ? setShowAdminDashboard(true) : setShowAdminLogin(true)}>{adminUser ? 'پنل مدیریت' : 'ورود مدیران'} <LogIn size={15}/></button><a className="button button-outline desktop-download" href={apkUrl} target="_blank" rel="noreferrer"><Download size={16}/> دریافت اپلیکیشن</a><button className="icon-button mobile-menu" onClick={() => setMobileMenu(!mobileMenu)} aria-label="منو">{mobileMenu ? <X/> : <Menu/>}</button></div>
     </header>
 
     <main id="home">
-      {page !== 'home' && <div className="page-intro"><span className="eyebrow">ASGARI HOME · املاک عسگری نهاوند</span><h1>{page === 'listings' ? 'فایل‌های ملکی' : page === 'services' ? 'خدمات مشتریان' : 'درباره ما و ارتباط با ما'}</h1><p>{page === 'listings' ? 'جست‌وجو و بررسی فایل‌های منتشرشده' : page === 'services' ? 'ابزارهای کاربردی برای تصمیم‌گیری آسان‌تر' : 'همراه شما در خرید، فروش، رهن و اجاره ملک در نهاوند'}</p><a className="page-home-link" href="#/home">بازگشت به صفحه اصلی</a></div>}
+      {page !== 'home' && <div className="page-intro"><span className="eyebrow">ASGARI HOME · املاک عسگری نهاوند</span><h1>{page === 'listings' ? 'فایل‌های ملکی' : page === 'map' ? 'نقشه املاک' : page === 'services' ? 'ابزارهای مشتریان' : 'درباره ما و ارتباط با ما'}</h1><p>{page === 'listings' ? 'جست‌وجو و بررسی فایل‌های منتشرشده' : page === 'map' ? 'مشاهده موقعیت تقریبی فایل‌های ملکی در نهاوند' : page === 'services' ? 'ابزارهای کاربردی برای تصمیم‌گیری آسان‌تر' : 'همراه شما در خرید، فروش، رهن و اجاره ملک در نهاوند'}</p><a className="page-home-link" href="#/home">بازگشت به صفحه اصلی</a></div>}
 
       {page === "home" && <>
       <section className="hero">
@@ -374,7 +374,7 @@ function App() {
           <button type="button" className="quick-access-card" onClick={() => setShowRequest(true)}><span className="quick-access-icon"><ClipboardList size={22}/></span><span><b>ثبت درخواست ملک</b><small>ملک دلخواهتان را درخواست کنید</small></span><ArrowLeft className="quick-access-arrow" size={16}/></button>
           <a className="quick-access-card" href="#/services"><span className="quick-access-icon"><Calculator size={22}/></span><span><b>تبدیل رهن و اجاره</b><small>محاسبه معادل رهن یا اجاره</small></span><ArrowLeft className="quick-access-arrow" size={16}/></a>
           <a className="quick-access-card" href="#/services"><span className="quick-access-icon"><Hammer size={22}/></span><span><b>مشارکت در ساخت</b><small>برآورد اولیه هزینه و سهم طرفین</small></span><ArrowLeft className="quick-access-arrow" size={16}/></a>
-          <a className="quick-access-card" href="#/services"><span className="quick-access-icon"><MapPinned size={22}/></span><span><b>نقشه املاک</b><small>مشاهده موقعیت تقریبی فایل‌ها</small></span><ArrowLeft className="quick-access-arrow" size={16}/></a>
+          <a className="quick-access-card" href="#/map"><span className="quick-access-icon"><MapPinned size={22}/></span><span><b>نقشه املاک</b><small>مشاهده موقعیت تقریبی فایل‌ها</small></span><ArrowLeft className="quick-access-arrow" size={16}/></a>
         </div>
       </section>
 
@@ -399,11 +399,10 @@ function App() {
       </section>
 
       </>}
-      {page === "services" && <>
-      <CustomerTools />
-      {!loading && !error && <PublicListingsMap listings={filtered}/>}
-
-      </>}
+      {page === "services" && <CustomerTools />}
+      {page === "map" && !loading && !error && <PublicListingsMap listings={filtered}/>}
+      {page === "map" && loading && <div className="empty-state">در حال دریافت موقعیت فایل‌ها…</div>}
+      {page === "map" && error && <div className="empty-state">{error}<button type="button" className="button button-light" onClick={() => setReloadKey(value => value + 1)}>تلاش دوباره</button></div>}
       {page === "listings" && <>
       <section className="listings-section" id="listings"><div className="section-heading"><div><span className="eyebrow">فایل‌های املاک عسگری</span><h2>فرصت‌های ملکی منتخب</h2><p>فایل‌های منتشرشده را بررسی کن و برای اطلاعات بیشتر با ما در ارتباط باش.</p></div><span className="result-count">{loading ? '…' : `${money(filtered.length)} فایل`}</span></div>
         {loading ? <div className="empty-state">در حال دریافت فایل‌های ملکی…</div> : error ? <div className="empty-state"><b>{error}</b><button type="button" className="button button-light" onClick={() => setReloadKey(value => value + 1)}>تلاش دوباره</button></div> : filtered.length ? <div className="listing-grid">{filtered.map(item => <ListingCard key={item.id} item={item} onOpen={setSelectedListing}/>)}</div> : <div className="empty-state"><Building2 size={32}/><b>فایلی مطابق جستجوی شما پیدا نشد</b><span>عبارت دیگری جستجو کنید یا درخواست ملک ثبت کنید.</span><button className="button button-primary" onClick={() => setShowRequest(true)}>ثبت درخواست ملک</button></div>}
@@ -466,7 +465,14 @@ function App() {
     </main>
 
     <footer id="contact" className={page === "about" ? "" : "site-footer-compact"}><div className="footer-brand"><b>ASGARI HOME</b><span>املاک عسگری نهاوند</span></div><p>خرید، فروش، رهن و اجاره ملک با همراهی املاک عسگری</p><a href="https://t.me/amlak_asgari" target="_blank" rel="noreferrer">ارتباط از طریق تلگرام</a><small>© {new Date().getFullYear()} ASGARI HOME. تمامی حقوق محفوظ است.</small></footer>
-    {showRequest && <RequestForm onClose={() => setShowRequest(false)}/>}
+    <nav className="mobile-bottom-nav" aria-label="دسترسی سریع مشتریان">
+      <a href="#/home" className={page === 'home' ? 'active' : ''}><Home size={19}/><span>خانه</span></a>
+      <a href="#/listings" className={page === 'listings' ? 'active' : ''}><Building2 size={19}/><span>فایل‌ها</span></a>
+      <a href="#/map" className={page === 'map' ? 'active' : ''}><MapPinned size={19}/><span>نقشه</span></a>
+      <button type="button" className="mobile-nav-request" onClick={() => setShowRequest(true)}><span><ClipboardList size={20}/></span><small>درخواست</small></button>
+      <a href="#/services" className={page === 'services' ? 'active' : ''}><Calculator size={19}/><span>ابزارها</span></a>
+    </nav>
+    {showRequest && <RequestForm onClose={() => setShowRequest(false)}/> }
     {showAdminLogin && <AdminLogin supabase={supabase} onClose={() => setShowAdminLogin(false)} onLogin={user => { setAdminUser(user); setShowAdminLogin(false); setShowAdminDashboard(true); }}/>}
     {adminUser && showAdminDashboard && <AdminDashboard supabase={supabase} user={adminUser} onClose={() => setShowAdminDashboard(false)} onLogout={async () => { await supabase.auth.signOut({ scope: 'local' }); setAdminUser(null); setShowAdminDashboard(false); }}/>}
     {selectedListing && <ListingDetails item={selectedListing} onClose={() => setSelectedListing(null)}/>}
