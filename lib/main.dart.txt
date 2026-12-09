@@ -2119,7 +2119,7 @@ class ThousandsSeparatorInputFormatter extends TextInputFormatter {
 }
 
 num? parseNumber(String value) {
-  final normalized = normalizeDigits(value.trim());
+  final normalized = normalizeDigits(value.trim()).replaceAll('٬', '').replaceAll(',', '').replaceAll(' ', '');
   if (normalized.isEmpty) return null;
   return num.tryParse(normalized);
 }
