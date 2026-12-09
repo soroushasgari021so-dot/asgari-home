@@ -275,7 +275,7 @@ function App() {
   useEffect(() => {
     const syncRoute = () => {
       const route = window.location.hash.replace(/^#\/?/, '').split('/')[0];
-      setPage(['home', 'listings', 'services', 'about'].includes(route) ? route : 'home');
+      setPage(['home', 'listings', 'map', 'services', 'about'].includes(route) ? route : 'home');
       setMobileMenu(false);
     };
     window.addEventListener('hashchange', syncRoute);
