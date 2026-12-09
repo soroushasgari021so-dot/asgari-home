@@ -183,3 +183,28 @@
 .quick-access-arrow{width:13px}
 }
 @media(max-width:360px){.quick-access-grid{grid-template-columns:1fr}}
+
+
+/* Focused page navigation: keep the existing brand system and component styles intact. */
+.page-intro{max-width:1180px;margin:42px auto 34px;padding:28px 32px;background:linear-gradient(115deg,#f5f1e7,#fffdfa);border:1px solid #e8dfcb;position:relative}
+.page-intro h1{font-size:clamp(25px,4vw,36px);margin:8px 0;color:var(--ink,#211f1a);font-weight:850}
+.page-intro p{font-size:12px;line-height:2;color:var(--muted);margin:0}
+.page-home-link{display:inline-flex;margin-top:12px;color:#85651f;font-size:11px;text-decoration:none;border-bottom:1px solid #c7a34b;padding-bottom:3px}
+.site-footer-compact{margin-top:42px}
+.quick-access{max-width:1180px;margin:0 auto 55px;padding:26px;background:#fff;border:1px solid var(--line);box-shadow:0 12px 35px #30271808}
+.quick-access-heading{text-align:center;margin-bottom:22px}
+.quick-access-heading h2{font-size:24px;margin:7px 0;color:var(--ink)}
+.quick-access-heading p{font-size:11px;color:var(--muted);margin:0}
+.quick-access-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.quick-access-card{min-width:0;min-height:120px;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:12px;padding:16px;text-align:right;text-decoration:none;border:1px solid var(--line);background:#fcfbf8;color:var(--ink);font:inherit;cursor:pointer;transition:transform .18s,border-color .18s,box-shadow .18s}
+.quick-access-card:hover{transform:translateY(-3px);border-color:#c7a34b;box-shadow:0 9px 22px #30271810}
+.quick-access-icon{width:39px;height:39px;display:grid;place-items:center;background:#f1ead8;color:#8a6825;border:1px solid #e8ddc3}
+.quick-access-card b,.quick-access-card small{display:block}
+.quick-access-card b{font-size:12px}
+.quick-access-card small{font-size:9px;color:var(--muted);line-height:1.8;margin-top:4px}
+.quick-access-arrow{color:#98752c;align-self:flex-end}
+:root[data-theme="dark"] .page-intro,:root[data-theme="dark"] .quick-access,:root[data-theme="dark"] .quick-access-card{background:#24231f;color:#f1eee6;border-color:#39362e}
+:root[data-theme="dark"] .page-intro h1,:root[data-theme="dark"] .quick-access-heading h2{color:#f1eee6}
+@media(max-width:1250px){.page-intro,.quick-access{margin-left:5.5%;margin-right:5.5%}}
+@media(max-width:760px){.page-intro{margin:24px 14px;padding:22px 18px}.quick-access{margin:0 14px 42px;padding:18px}.quick-access-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.quick-access-card{min-height:112px;padding:13px}.quick-access-heading h2{font-size:20px}.quick-access-heading p{font-size:10px}}
+@media(max-width:370px){.quick-access-grid{grid-template-columns:1fr}.quick-access-card{min-height:88px;flex-direction:row;align-items:center}.quick-access-arrow{align-self:center}}
