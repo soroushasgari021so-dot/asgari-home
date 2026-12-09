@@ -547,3 +547,50 @@
   .admin-overview-grid article>strong{font-size:20px}
   .admin-tabs button{font-size:9px;padding-inline:8px}
 }
+
+
+/* Compact, collapsible office overview to prioritize daily admin tools. */
+.admin-overview.is-collapsed{
+  margin:8px 0 12px;
+  padding:9px 13px;
+}
+.admin-overview.is-collapsed .admin-overview-heading{margin:0;min-height:34px}
+.admin-overview-controls{display:flex;align-items:center;gap:10px;flex:0 0 auto}
+.admin-overview-toggle{
+  min-height:34px;
+  padding:0 12px;
+  border:1px solid #c9b477;
+  border-radius:6px;
+  background:#f8f4e9;
+  color:#76591e;
+  font:inherit;
+  font-size:10px;
+  font-weight:700;
+  cursor:pointer;
+  white-space:nowrap;
+}
+.admin-overview-toggle:hover{background:#efe5cb}
+.admin-overview-toggle:focus-visible{outline:2px solid #b9974a;outline-offset:2px}
+.admin-overview.is-expanded{margin:10px 0 14px;padding:14px 16px}
+.admin-overview.is-expanded .admin-overview-heading{margin-bottom:11px}
+.admin-overview.is-expanded .admin-overview-grid article{min-height:82px;padding:11px 14px}
+.admin-overview.is-expanded .admin-overview-grid article>strong{font-size:22px}
+:root[data-theme="dark"] .admin-overview-toggle{background:#383123;border-color:#8f753b;color:#e5cc8d}
+:root[data-theme="dark"] .admin-overview-toggle:hover{background:#463a24}
+@media(max-width:760px){
+  .admin-overview.is-collapsed{margin:6px 0 9px;padding:7px 9px}
+  .admin-overview.is-collapsed .admin-overview-heading{gap:7px;min-height:32px}
+  .admin-overview-heading>div{min-width:0}
+  .admin-overview-heading strong{font-size:11px}
+  .admin-overview-heading span{font-size:9px}
+  .admin-overview-controls{gap:6px}
+  .admin-live-label{padding:4px 6px;font-size:8px;white-space:nowrap}
+  .admin-overview-toggle{min-height:32px;padding:0 8px;font-size:9px}
+  .admin-overview.is-expanded{margin:8px 0 10px;padding:10px}
+  .admin-overview.is-expanded .admin-overview-grid article{min-height:70px;padding:9px}
+  .admin-overview.is-expanded .admin-overview-grid article>strong{font-size:19px}
+}
+@media(max-width:390px){
+  .admin-overview.is-collapsed .admin-overview-heading>div>span{display:none}
+  .admin-live-label{display:none}
+}
