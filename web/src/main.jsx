@@ -378,6 +378,15 @@ function App() {
         </div>
       </section>
 
+      <section className="home-start-guide" aria-labelledby="home-start-title">
+        <div className="home-start-heading"><span className="eyebrow">شروعی ساده و روشن</span><h2 id="home-start-title">چطور از ASGARI HOME استفاده کنید؟</h2><p>برای پیدا کردن ملک یا ثبت نیازتان، کافی است از یکی از مسیرهای زیر شروع کنید.</p></div>
+        <div className="home-start-grid">
+          <article className="home-start-card"><span className="home-start-number">۰۱</span><span className="home-start-icon"><Search size={21}/></span><h3>جست‌وجوی فایل مناسب</h3><p>فایل‌های خرید، فروش، رهن و اجاره را بر اساس نوع ملک، محله و بودجه بررسی کنید.</p><a href="#/listings">رفتن به فایل‌های ملکی <ArrowLeft size={15}/></a></article>
+          <article className="home-start-card"><span className="home-start-number">۰۲</span><span className="home-start-icon"><ClipboardList size={21}/></span><h3>ثبت درخواست ملک</h3><p>اگر فایل مناسب پیدا نکردید، مشخصات ملک موردنیازتان را برای پیگیری ثبت کنید.</p><button type="button" onClick={() => setShowRequest(true)}>ثبت درخواست <ArrowLeft size={15}/></button></article>
+          <article className="home-start-card"><span className="home-start-number">۰۳</span><span className="home-start-icon"><MapPinned size={21}/></span><h3>بررسی موقعیت روی نقشه</h3><p>برای آشنایی با محدوده فایل‌های ثبت‌شده، نقشه عمومی املاک را مشاهده کنید.</p><a href="#/map">مشاهده نقشه <ArrowLeft size={15}/></a></article>
+        </div>
+      </section>
+
       </>}
       {page === "listings" && <>
       <section className="search-panel" aria-label="جستجوی ملک">
