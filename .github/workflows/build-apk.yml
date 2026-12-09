@@ -1,7 +1,7 @@
 
 name: Build ASGARI HOME app parity APK
 # CI validation for the dedicated update branch and pull requests.
-# App parity branch: verify lint-clean Flutter UI and signed Android release.
+# App parity branch: confirm clean analysis and produce the Android release.
 
 on:
   workflow_dispatch:
