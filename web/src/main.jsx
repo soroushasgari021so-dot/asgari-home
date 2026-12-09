@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createClient } from '@supabase/supabase-js';
-import { ArrowLeft, ArrowUpLeft, Building2, Download, Home, LogIn, MapPin, Menu, Search, ShieldCheck, X } from 'lucide-react';
+import { ArrowLeft, ArrowUpLeft, Building2, Calculator, ClipboardList, Download, Hammer, Home, LogIn, MapPin, MapPinned, Menu, Search, ShieldCheck, X } from 'lucide-react';
 import { AdminDashboard, AdminLogin, CustomerTools, ThemeToggle } from './customer-tools.jsx';
 import { CircleMarker, MapContainer, Popup, TileLayer, useMapEvents } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -333,7 +333,7 @@ function App() {
     <header className="site-header">
       <a className="brand" href="#home" aria-label="املاک عسگری نهاوند - ASGARI HOME"><img className="brand-logo" src={`${import.meta.env.BASE_URL}asgari_logo.png`} alt="لوگوی رسمی املاک عسگری نهاوند - ASGARI HOME"/><span className="brand-copy"><b>املاک عسگری نهاوند</b><small>ASGARI HOME</small></span></a>
       <nav className={mobileMenu ? 'nav-links open' : 'nav-links'}>
-        <a href="#listings" onClick={() => setMobileMenu(false)}>فایل‌های ملکی</a><a href="#about" onClick={() => setMobileMenu(false)}>درباره ما</a><a href="#contact" onClick={() => setMobileMenu(false)}>ارتباط با ما</a>
+        <a href="#customer-tools" onClick={() => setMobileMenu(false)}>خدمات مشتریان</a><a href="#listings" onClick={() => setMobileMenu(false)}>فایل‌های ملکی</a><a href="#about" onClick={() => setMobileMenu(false)}>درباره ما</a><a href="#contact" onClick={() => setMobileMenu(false)}>ارتباط با ما</a>
       </nav>
       <div className="header-actions"><ThemeToggle theme={theme} setTheme={setTheme}/><button className="button button-outline admin-entry" onClick={() => adminUser ? setShowAdminDashboard(true) : setShowAdminLogin(true)}>{adminUser ? 'پنل مدیریت' : 'ورود مدیران'} <LogIn size={15}/></button><a className="button button-outline desktop-download" href={apkUrl} target="_blank" rel="noreferrer"><Download size={16}/> دریافت اپلیکیشن</a><button className="icon-button mobile-menu" onClick={() => setMobileMenu(!mobileMenu)} aria-label="منو">{mobileMenu ? <X/> : <Menu/>}</button></div>
     </header>
@@ -347,6 +347,17 @@ function App() {
           <div className="hero-trust"><ShieldCheck size={17}/> همراهی و مشاوره املاک عسگری نهاوند</div>
         </div>
         <div className="hero-visual"><div className="hero-image"></div><div className="floating-note"><span className="note-icon"><Home size={18}/></span><span><b>انتخاب آگاهانه ملک</b><small>با همراهی کارشناسان املاک عسگری</small></span></div><div className="gold-orbit"></div></div>
+      </section>
+
+      <section className="quick-access" aria-labelledby="quick-access-title">
+        <div className="quick-access-heading"><span className="eyebrow">دسترسی سریع</span><h2 id="quick-access-title">چه خدمتی نیاز دارید؟</h2><p>بدون جست‌وجو در میان آگهی‌ها، مستقیم به ابزار موردنظرتان بروید.</p></div>
+        <div className="quick-access-grid">
+          <a className="quick-access-card" href="#listings"><span className="quick-access-icon"><Building2 size={22}/></span><span><b>مشاهده فایل‌ها</b><small>خرید، فروش، رهن و اجاره</small></span><ArrowLeft className="quick-access-arrow" size={16}/></a>
+          <button type="button" className="quick-access-card" onClick={() => setShowRequest(true)}><span className="quick-access-icon"><ClipboardList size={22}/></span><span><b>ثبت درخواست ملک</b><small>ملک دلخواهتان را درخواست کنید</small></span><ArrowLeft className="quick-access-arrow" size={16}/></button>
+          <a className="quick-access-card" href="#rent-calculator"><span className="quick-access-icon"><Calculator size={22}/></span><span><b>تبدیل رهن و اجاره</b><small>محاسبه معادل رهن یا اجاره</small></span><ArrowLeft className="quick-access-arrow" size={16}/></a>
+          <a className="quick-access-card" href="#construction-calculator"><span className="quick-access-icon"><Hammer size={22}/></span><span><b>مشارکت در ساخت</b><small>برآورد اولیه هزینه و سهم طرفین</small></span><ArrowLeft className="quick-access-arrow" size={16}/></a>
+          <a className="quick-access-card" href="#map"><span className="quick-access-icon"><MapPinned size={22}/></span><span><b>نقشه املاک</b><small>مشاهده موقعیت تقریبی فایل‌ها</small></span><ArrowLeft className="quick-access-arrow" size={16}/></a>
+        </div>
       </section>
 
       <section className="search-panel" aria-label="جستجوی ملک">
@@ -367,13 +378,13 @@ function App() {
         <p className="filter-hint">در فروش، مبلغ فروش و در رهن و اجاره، اجاره ماهانه مبناست؛ اگر اجاره ثبت نشده باشد، مبلغ رهن ملاک قرار می‌گیرد.</p>
       </section>
 
+      <CustomerTools />
+
       <section className="listings-section" id="listings"><div className="section-heading"><div><span className="eyebrow">فایل‌های املاک عسگری</span><h2>فرصت‌های ملکی منتخب</h2><p>فایل‌های منتشرشده را بررسی کن و برای اطلاعات بیشتر با ما در ارتباط باش.</p></div><span className="result-count">{loading ? '…' : `${money(filtered.length)} فایل`}</span></div>
         {loading ? <div className="empty-state">در حال دریافت فایل‌های ملکی…</div> : error ? <div className="empty-state"><b>{error}</b><button type="button" className="button button-light" onClick={() => setReloadKey(value => value + 1)}>تلاش دوباره</button></div> : filtered.length ? <div className="listing-grid">{filtered.map(item => <ListingCard key={item.id} item={item} onOpen={setSelectedListing}/>)}</div> : <div className="empty-state"><Building2 size={32}/><b>فایلی مطابق جستجوی شما پیدا نشد</b><span>عبارت دیگری جستجو کنید یا درخواست ملک ثبت کنید.</span><button className="button button-primary" onClick={() => setShowRequest(true)}>ثبت درخواست ملک</button></div>}
       </section>
 
       {!loading && !error && <PublicListingsMap listings={filtered}/>}
-
-      <CustomerTools />
 
       <section className="app-promo"><div className="promo-icon"><Download size={27}/></div><div><span className="eyebrow">همیشه همراه شما</span><h2>ASGARI HOME را روی گوشی داشته باش</h2><p>نسخه اندروید را دریافت کن یا همین نسخه وب را به صفحه اصلی گوشی اضافه کن.</p></div><a className="button button-primary" href={apkUrl} target="_blank" rel="noreferrer">دریافت اپلیکیشن <ArrowUpLeft size={17}/></a></section>
 
