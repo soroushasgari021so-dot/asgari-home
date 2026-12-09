@@ -267,6 +267,21 @@ function App() {
   const [showAdminLogin, setShowAdminLogin] = useState(false);
   const [showAdminDashboard, setShowAdminDashboard] = useState(false);
   const [adminUser, setAdminUser] = useState(null);
+  const [page, setPage] = useState(() => {
+    const route = window.location.hash.replace(/^#\/?/, '').split('/')[0];
+    return ['home', 'listings', 'services', 'about'].includes(route) ? route : 'home';
+  });
+
+  useEffect(() => {
+    const syncRoute = () => {
+      const route = window.location.hash.replace(/^#\/?/, '').split('/')[0];
+      setPage(['home', 'listings', 'services', 'about'].includes(route) ? route : 'home');
+      setMobileMenu(false);
+    };
+    window.addEventListener('hashchange', syncRoute);
+    return () => window.removeEventListener('hashchange', syncRoute);
+  }, []);
+
 
   useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
 
@@ -333,17 +348,20 @@ function App() {
     <header className="site-header">
       <a className="brand" href="#home" aria-label="املاک عسگری نهاوند - ASGARI HOME"><img className="brand-logo" src={`${import.meta.env.BASE_URL}asgari_logo.png`} alt="لوگوی رسمی املاک عسگری نهاوند - ASGARI HOME"/><span className="brand-copy"><b>املاک عسگری نهاوند</b><small>ASGARI HOME</small></span></a>
       <nav className={mobileMenu ? 'nav-links open' : 'nav-links'}>
-        <a href="#customer-tools" onClick={() => setMobileMenu(false)}>خدمات مشتریان</a><a href="#listings" onClick={() => setMobileMenu(false)}>فایل‌های ملکی</a><a href="#about" onClick={() => setMobileMenu(false)}>درباره ما</a><a href="#contact" onClick={() => setMobileMenu(false)}>ارتباط با ما</a>
+        <a href="#/home" onClick={() => setMobileMenu(false)}>خانه</a><a href="#/listings" onClick={() => setMobileMenu(false)}>فایل‌های ملکی</a><a href="#/services" onClick={() => setMobileMenu(false)}>خدمات مشتریان</a><a href="#/about" onClick={() => setMobileMenu(false)}>درباره ما و تماس</a>
       </nav>
       <div className="header-actions"><ThemeToggle theme={theme} setTheme={setTheme}/><button className="button button-outline admin-entry" onClick={() => adminUser ? setShowAdminDashboard(true) : setShowAdminLogin(true)}>{adminUser ? 'پنل مدیریت' : 'ورود مدیران'} <LogIn size={15}/></button><a className="button button-outline desktop-download" href={apkUrl} target="_blank" rel="noreferrer"><Download size={16}/> دریافت اپلیکیشن</a><button className="icon-button mobile-menu" onClick={() => setMobileMenu(!mobileMenu)} aria-label="منو">{mobileMenu ? <X/> : <Menu/>}</button></div>
     </header>
 
     <main id="home">
+      {page !== 'home' && <div className="page-intro"><span className="eyebrow">ASGARI HOME · املاک عسگری نهاوند</span><h1>{page === 'listings' ? 'فایل‌های ملکی' : page === 'services' ? 'خدمات مشتریان' : 'درباره ما و ارتباط با ما'}</h1><p>{page === 'listings' ? 'جست‌وجو و بررسی فایل‌های منتشرشده' : page === 'services' ? 'ابزارهای کاربردی برای تصمیم‌گیری آسان‌تر' : 'همراه شما در خرید، فروش، رهن و اجاره ملک در نهاوند'}</p><a className="page-home-link" href="#/home">بازگشت به صفحه اصلی</a></div>}
+
+      {page === "home" && <>
       <section className="hero">
         <div className="hero-copy"><span className="eyebrow"><span className="eyebrow-dot"/> همراه مطمئن شما در بازار ملک نهاوند</span>
           <h1>خانه بعدی‌ات،<br/><em>از اینجا</em> شروع می‌شود.</h1>
           <p>فایل‌های منتخب خرید، فروش، رهن و اجاره را در املاک عسگری ببین و با اطمینان برای انتخابت قدم بردار.</p>
-          <div className="hero-actions"><a href="#listings" className="button button-primary">مشاهده فایل‌ها <ArrowLeft size={18}/></a><button className="button button-light" onClick={() => setShowRequest(true)}>ثبت درخواست ملک</button></div>
+          <div className="hero-actions"><a href="#/listings" className="button button-primary">مشاهده فایل‌ها <ArrowLeft size={18}/></a><button className="button button-light" onClick={() => setShowRequest(true)}>ثبت درخواست ملک</button></div>
           <div className="hero-trust"><ShieldCheck size={17}/> همراهی و مشاوره املاک عسگری نهاوند</div>
         </div>
         <div className="hero-visual"><div className="hero-image"></div><div className="floating-note"><span className="note-icon"><Home size={18}/></span><span><b>انتخاب آگاهانه ملک</b><small>با همراهی کارشناسان املاک عسگری</small></span></div><div className="gold-orbit"></div></div>
@@ -352,14 +370,16 @@ function App() {
       <section className="quick-access" aria-labelledby="quick-access-title">
         <div className="quick-access-heading"><span className="eyebrow">دسترسی سریع</span><h2 id="quick-access-title">چه خدمتی نیاز دارید؟</h2><p>بدون جست‌وجو در میان آگهی‌ها، مستقیم به ابزار موردنظرتان بروید.</p></div>
         <div className="quick-access-grid">
-          <a className="quick-access-card" href="#listings"><span className="quick-access-icon"><Building2 size={22}/></span><span><b>مشاهده فایل‌ها</b><small>خرید، فروش، رهن و اجاره</small></span><ArrowLeft className="quick-access-arrow" size={16}/></a>
+          <a className="quick-access-card" href="#/listings"><span className="quick-access-icon"><Building2 size={22}/></span><span><b>مشاهده فایل‌ها</b><small>خرید، فروش، رهن و اجاره</small></span><ArrowLeft className="quick-access-arrow" size={16}/></a>
           <button type="button" className="quick-access-card" onClick={() => setShowRequest(true)}><span className="quick-access-icon"><ClipboardList size={22}/></span><span><b>ثبت درخواست ملک</b><small>ملک دلخواهتان را درخواست کنید</small></span><ArrowLeft className="quick-access-arrow" size={16}/></button>
-          <a className="quick-access-card" href="#rent-calculator"><span className="quick-access-icon"><Calculator size={22}/></span><span><b>تبدیل رهن و اجاره</b><small>محاسبه معادل رهن یا اجاره</small></span><ArrowLeft className="quick-access-arrow" size={16}/></a>
-          <a className="quick-access-card" href="#construction-calculator"><span className="quick-access-icon"><Hammer size={22}/></span><span><b>مشارکت در ساخت</b><small>برآورد اولیه هزینه و سهم طرفین</small></span><ArrowLeft className="quick-access-arrow" size={16}/></a>
-          <a className="quick-access-card" href="#map"><span className="quick-access-icon"><MapPinned size={22}/></span><span><b>نقشه املاک</b><small>مشاهده موقعیت تقریبی فایل‌ها</small></span><ArrowLeft className="quick-access-arrow" size={16}/></a>
+          <a className="quick-access-card" href="#/services"><span className="quick-access-icon"><Calculator size={22}/></span><span><b>تبدیل رهن و اجاره</b><small>محاسبه معادل رهن یا اجاره</small></span><ArrowLeft className="quick-access-arrow" size={16}/></a>
+          <a className="quick-access-card" href="#/services"><span className="quick-access-icon"><Hammer size={22}/></span><span><b>مشارکت در ساخت</b><small>برآورد اولیه هزینه و سهم طرفین</small></span><ArrowLeft className="quick-access-arrow" size={16}/></a>
+          <a className="quick-access-card" href="#/services"><span className="quick-access-icon"><MapPinned size={22}/></span><span><b>نقشه املاک</b><small>مشاهده موقعیت تقریبی فایل‌ها</small></span><ArrowLeft className="quick-access-arrow" size={16}/></a>
         </div>
       </section>
 
+      </>}
+      {page === "listings" && <>
       <section className="search-panel" aria-label="جستجوی ملک">
         <div className="search-title"><Search size={20}/><b>دنبال چه ملکی هستی؟</b></div>
         <div className="search-controls">
@@ -378,14 +398,20 @@ function App() {
         <p className="filter-hint">در فروش، مبلغ فروش و در رهن و اجاره، اجاره ماهانه مبناست؛ اگر اجاره ثبت نشده باشد، مبلغ رهن ملاک قرار می‌گیرد.</p>
       </section>
 
+      </>}
+      {page === "services" && <>
       <CustomerTools />
       {!loading && !error && <PublicListingsMap listings={filtered}/>}
 
+      </>}
+      {page === "listings" && <>
       <section className="listings-section" id="listings"><div className="section-heading"><div><span className="eyebrow">فایل‌های املاک عسگری</span><h2>فرصت‌های ملکی منتخب</h2><p>فایل‌های منتشرشده را بررسی کن و برای اطلاعات بیشتر با ما در ارتباط باش.</p></div><span className="result-count">{loading ? '…' : `${money(filtered.length)} فایل`}</span></div>
         {loading ? <div className="empty-state">در حال دریافت فایل‌های ملکی…</div> : error ? <div className="empty-state"><b>{error}</b><button type="button" className="button button-light" onClick={() => setReloadKey(value => value + 1)}>تلاش دوباره</button></div> : filtered.length ? <div className="listing-grid">{filtered.map(item => <ListingCard key={item.id} item={item} onOpen={setSelectedListing}/>)}</div> : <div className="empty-state"><Building2 size={32}/><b>فایلی مطابق جستجوی شما پیدا نشد</b><span>عبارت دیگری جستجو کنید یا درخواست ملک ثبت کنید.</span><button className="button button-primary" onClick={() => setShowRequest(true)}>ثبت درخواست ملک</button></div>}
       </section>
 
 
+      </>}
+      {page === "about" && <>
       <section className="app-promo"><div className="promo-icon"><Download size={27}/></div><div><span className="eyebrow">همیشه همراه شما</span><h2>ASGARI HOME را روی گوشی داشته باش</h2><p>نسخه اندروید را دریافت کن یا همین نسخه وب را به صفحه اصلی گوشی اضافه کن.</p></div><a className="button button-primary" href={apkUrl} target="_blank" rel="noreferrer">دریافت اپلیکیشن <ArrowUpLeft size={17}/></a></section>
 
       <section className="about-section" id="about"><div className="about-symbol">A</div><div><span className="eyebrow">درباره املاک عسگری</span><h2>انتخاب ملک، با شناخت و اعتماد</h2><p>املاک عسگری نهاوند در مسیر خرید، فروش، رهن و اجاره همراه شماست. برای بررسی فایل‌ها و دریافت مشاوره با ما در تماس باشید.</p></div><div className="about-contact"><b>{officeAddress}</b><a href="https://t.me/amlak_asgari" target="_blank" rel="noreferrer">کانال تلگرام املاک عسگری <ArrowLeft size={15}/></a></div></section>
@@ -435,10 +461,11 @@ function App() {
         </div>
         <a className="local-seo-link" href="#listings">مشاهده فایل‌های ملکی منتشرشده در نهاوند <ArrowLeft size={15}/></a>
       </section>
+      </>}
 
     </main>
 
-    <footer id="contact"><div className="footer-brand"><b>ASGARI HOME</b><span>املاک عسگری نهاوند</span></div><p>خرید، فروش، رهن و اجاره ملک با همراهی املاک عسگری</p><a href="https://t.me/amlak_asgari" target="_blank" rel="noreferrer">ارتباط از طریق تلگرام</a><small>© {new Date().getFullYear()} ASGARI HOME. تمامی حقوق محفوظ است.</small></footer>
+    <footer id="contact" className={page === "about" ? "" : "site-footer-compact"}><div className="footer-brand"><b>ASGARI HOME</b><span>املاک عسگری نهاوند</span></div><p>خرید، فروش، رهن و اجاره ملک با همراهی املاک عسگری</p><a href="https://t.me/amlak_asgari" target="_blank" rel="noreferrer">ارتباط از طریق تلگرام</a><small>© {new Date().getFullYear()} ASGARI HOME. تمامی حقوق محفوظ است.</small></footer>
     {showRequest && <RequestForm onClose={() => setShowRequest(false)}/>}
     {showAdminLogin && <AdminLogin supabase={supabase} onClose={() => setShowAdminLogin(false)} onLogin={user => { setAdminUser(user); setShowAdminLogin(false); setShowAdminDashboard(true); }}/>}
     {adminUser && showAdminDashboard && <AdminDashboard supabase={supabase} user={adminUser} onClose={() => setShowAdminDashboard(false)} onLogout={async () => { await supabase.auth.signOut({ scope: 'local' }); setAdminUser(null); setShowAdminDashboard(false); }}/>}
