@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createClient } from '@supabase/supabase-js';
-import { ArrowLeft, ArrowUpLeft, Building2, Calculator, ClipboardList, Download, Hammer, Home, LogIn, MapPin, MapPinned, Menu, Search, ShieldCheck, X } from 'lucide-react';
+import { ArrowLeft, ArrowUpLeft, Building2, Calculator, ClipboardList, Download, Hammer, Home, LogIn, MapPin, MapPinned, Menu, Search, ShieldCheck, SlidersHorizontal, X } from 'lucide-react';
 import { AdminDashboard, AdminLogin, CustomerTools, ThemeToggle } from './customer-tools.jsx';
 import { CircleMarker, MapContainer, Popup, TileLayer, useMapEvents } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -106,18 +106,37 @@ function ListingDetails({ item, onClose }) {
 }
 
 function PublicListingsMap({ listings }) {
+  const [search, setSearch] = useState('');
+  const [selectedId, setSelectedId] = useState('');
   const mapped = listings.filter(item => item.public_latitude != null && item.public_longitude != null && Number.isFinite(Number(item.public_latitude)) && Number.isFinite(Number(item.public_longitude)));
+  const visible = mapped.filter(item => {
+    const haystack = normalizeSearchText(`${item.title || ''} ${item.neighborhood || ''} ${item.property_type || ''} ${item.file_code || ''}`);
+    return haystack.includes(normalizeSearchText(search));
+  });
+  const selected = visible.find(item => String(item.id) === selectedId);
+  const shown = selected ? [selected] : visible;
   return <section className="map-section" id="map">
-    <div className="section-heading"><div><span className="eyebrow">موقعیت تقریبی فایل‌ها</span><h2>ملک‌ها را روی نقشه ببین</h2><p>موقعیت‌ها تقریبی هستند و نشانی دقیق ملک نمایش داده نمی‌شود.</p></div></div>
+    <div className="section-heading"><div><span className="eyebrow">موقعیت تقریبی فایل‌ها</span><h2>ملک‌ها را روی نقشه ببین</h2><p>موقعیت‌ها تقریبی هستند و نشانی دقیق ملک نمایش داده نمی‌شود.</p></div><span className="result-count">{money(visible.length)} موقعیت</span></div>
+    <div className="map-filter-panel">
+      <label className="map-search-field"><Search size={17}/><input value={search} onChange={event => {setSearch(event.target.value);setSelectedId('');}} placeholder="جستجو بر اساس عنوان، محله یا کد فایل…"/></label>
+      <label className="map-select-field">انتخاب یک فایل
+        <select value={selectedId} onChange={event => setSelectedId(event.target.value)}>
+          <option value="">نمایش همه فایل‌های پیدا شده</option>
+          {visible.map(item => <option key={item.id} value={String(item.id)}>{item.title || 'فایل ملکی'} · {item.neighborhood || 'نهاوند'} · {item.file_code || 'بدون کد'}</option>)}
+        </select>
+      </label>
+      {selected && <button type="button" className="map-show-all" onClick={() => setSelectedId('')}>نمایش همه موقعیت‌ها</button>}
+    </div>
     <div className="public-map">
       <MapContainer center={[34.19, 48.37]} zoom={13} scrollWheelZoom={false}>
         <TileLayer attribution='&copy; OpenStreetMap contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-        {mapped.map(item => <CircleMarker key={item.id} center={[Number(item.public_latitude), Number(item.public_longitude)]} radius={8} pathOptions={{ color: '#9f7d2d', fillColor: '#c7a34b', fillOpacity: 0.85 }}>
-          <Popup><b>{item.title || 'فایل ملکی'}</b><br/>{item.neighborhood || 'نهاوند'}<br/>{item.display_price || 'برای اطلاع از قیمت تماس بگیرید'}</Popup>
+        {shown.map(item => <CircleMarker key={item.id} center={[Number(item.public_latitude), Number(item.public_longitude)]} radius={selected ? 11 : 8} pathOptions={{ color: '#9f7d2d', fillColor: '#c7a34b', fillOpacity: 0.85 }} eventHandlers={{ click: () => setSelectedId(String(item.id)) }}>
+          <Popup><b>{item.title || 'فایل ملکی'}</b><br/>{item.neighborhood || 'نهاوند'}<br/>{item.display_price || 'برای اطلاع از قیمت تماس بگیرید'}<br/><span>کد فایل: {item.file_code || '—'}</span></Popup>
         </CircleMarker>)}
       </MapContainer>
-      {!mapped.length && <div className="map-empty">برای فایل‌های منتشرشده موقعیت تقریبی ثبت نشده است.</div>}
+      {!shown.length && <div className="map-empty">{mapped.length ? 'موقعیتی مطابق جستجوی شما پیدا نشد.' : 'برای فایل‌های منتشرشده موقعیت تقریبی ثبت نشده است.'}</div>}
     </div>
+    <p className="map-privacy-caption"><ShieldCheck size={15}/> برای حفظ حریم خصوصی، فقط موقعیت تقریبی و محله نمایش داده می‌شود.</p>
   </section>;
 }
 
@@ -259,6 +278,7 @@ function App() {
   const [maxArea, setMaxArea] = useState('');
   const [minPrice, setMinPrice] = useState('');
   const [maxPrice, setMaxPrice] = useState('');
+  const [sortOrder, setSortOrder] = useState('newest');
   const [showRequest, setShowRequest] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
   const [selectedListing, setSelectedListing] = useState(null);
@@ -269,13 +289,13 @@ function App() {
   const [adminUser, setAdminUser] = useState(null);
   const [page, setPage] = useState(() => {
     const route = window.location.hash.replace(/^#\/?/, '').split('/')[0];
-    return ['home', 'listings', 'services', 'about'].includes(route) ? route : 'home';
+    return ['home', 'listings', 'map', 'services', 'about'].includes(route) ? route : 'home';
   });
 
   useEffect(() => {
     const syncRoute = () => {
       const route = window.location.hash.replace(/^#\/?/, '').split('/')[0];
-      setPage(['home', 'listings', 'services', 'about'].includes(route) ? route : 'home');
+      setPage(['home', 'listings', 'map', 'services', 'about'].includes(route) ? route : 'home');
       setMobileMenu(false);
     };
     window.addEventListener('hashchange', syncRoute);
@@ -343,18 +363,28 @@ function App() {
       && (!minPrice || (priceValue !== null && priceValue >= toNumber(minPrice)))
       && (!maxPrice || (priceValue !== null && priceValue <= toNumber(maxPrice)));
   }), [listings, query, category, propertyType, neighborhood, minArea, maxArea, minPrice, maxPrice]);
+  const sortedFiltered = useMemo(() => [...filtered].sort((a, b) => {
+    if (sortOrder === 'newest') return new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime();
+    const priceOf = item => toNumber((item.category || item.deal_type) === 'فروش' ? (item.sale_price ?? item.price) : (item.monthly_rent ?? item.deposit_amount ?? item.mortgage));
+    const areaOf = item => toNumber(item.area ?? item.area_m2);
+    const av = sortOrder.startsWith('price') ? priceOf(a) : areaOf(a);
+    const bv = sortOrder.startsWith('price') ? priceOf(b) : areaOf(b);
+    if (av === null) return 1;
+    if (bv === null) return -1;
+    return sortOrder.endsWith('asc') ? av - bv : bv - av;
+  }), [filtered, sortOrder]);
 
   return <>
     <header className="site-header">
       <a className="brand" href="#home" aria-label="املاک عسگری نهاوند - ASGARI HOME"><img className="brand-logo" src={`${import.meta.env.BASE_URL}asgari_logo.png`} alt="لوگوی رسمی املاک عسگری نهاوند - ASGARI HOME"/><span className="brand-copy"><b>املاک عسگری نهاوند</b><small>ASGARI HOME</small></span></a>
       <nav className={mobileMenu ? 'nav-links open' : 'nav-links'}>
-        <a href="#/home" onClick={() => setMobileMenu(false)}>خانه</a><a href="#/listings" onClick={() => setMobileMenu(false)}>فایل‌های ملکی</a><a href="#/services" onClick={() => setMobileMenu(false)}>خدمات مشتریان</a><a href="#/about" onClick={() => setMobileMenu(false)}>درباره ما و تماس</a>
+        <a href="#/home" onClick={() => setMobileMenu(false)}>خانه</a><a href="#/listings" onClick={() => setMobileMenu(false)}>فایل‌های ملکی</a><a href="#/services" onClick={() => setMobileMenu(false)}>ابزارهای مشتریان</a><a href="#/map" onClick={() => setMobileMenu(false)}>نقشه املاک</a><a href="#/about" onClick={() => setMobileMenu(false)}>درباره ما و تماس</a>
       </nav>
       <div className="header-actions"><ThemeToggle theme={theme} setTheme={setTheme}/><button className="button button-outline admin-entry" onClick={() => adminUser ? setShowAdminDashboard(true) : setShowAdminLogin(true)}>{adminUser ? 'پنل مدیریت' : 'ورود مدیران'} <LogIn size={15}/></button><a className="button button-outline desktop-download" href={apkUrl} target="_blank" rel="noreferrer"><Download size={16}/> دریافت اپلیکیشن</a><button className="icon-button mobile-menu" onClick={() => setMobileMenu(!mobileMenu)} aria-label="منو">{mobileMenu ? <X/> : <Menu/>}</button></div>
     </header>
 
     <main id="home">
-      {page !== 'home' && <div className="page-intro"><span className="eyebrow">ASGARI HOME · املاک عسگری نهاوند</span><h1>{page === 'listings' ? 'فایل‌های ملکی' : page === 'services' ? 'خدمات مشتریان' : 'درباره ما و ارتباط با ما'}</h1><p>{page === 'listings' ? 'جست‌وجو و بررسی فایل‌های منتشرشده' : page === 'services' ? 'ابزارهای کاربردی برای تصمیم‌گیری آسان‌تر' : 'همراه شما در خرید، فروش، رهن و اجاره ملک در نهاوند'}</p><a className="page-home-link" href="#/home">بازگشت به صفحه اصلی</a></div>}
+      {page !== 'home' && <div className="page-intro"><span className="eyebrow">ASGARI HOME · املاک عسگری نهاوند</span><h1>{page === 'listings' ? 'فایل‌های ملکی' : page === 'map' ? 'نقشه املاک' : page === 'services' ? 'ابزارهای مشتریان' : 'درباره ما و ارتباط با ما'}</h1><p>{page === 'listings' ? 'جست‌وجو و بررسی فایل‌های منتشرشده' : page === 'map' ? 'مشاهده موقعیت تقریبی فایل‌های ملکی در نهاوند' : page === 'services' ? 'ابزارهای کاربردی برای تصمیم‌گیری آسان‌تر' : 'همراه شما در خرید، فروش، رهن و اجاره ملک در نهاوند'}</p><a className="page-home-link" href="#/home">بازگشت به صفحه اصلی</a></div>}
 
       {page === "home" && <>
       <section className="hero">
@@ -374,7 +404,16 @@ function App() {
           <button type="button" className="quick-access-card" onClick={() => setShowRequest(true)}><span className="quick-access-icon"><ClipboardList size={22}/></span><span><b>ثبت درخواست ملک</b><small>ملک دلخواهتان را درخواست کنید</small></span><ArrowLeft className="quick-access-arrow" size={16}/></button>
           <a className="quick-access-card" href="#/services"><span className="quick-access-icon"><Calculator size={22}/></span><span><b>تبدیل رهن و اجاره</b><small>محاسبه معادل رهن یا اجاره</small></span><ArrowLeft className="quick-access-arrow" size={16}/></a>
           <a className="quick-access-card" href="#/services"><span className="quick-access-icon"><Hammer size={22}/></span><span><b>مشارکت در ساخت</b><small>برآورد اولیه هزینه و سهم طرفین</small></span><ArrowLeft className="quick-access-arrow" size={16}/></a>
-          <a className="quick-access-card" href="#/services"><span className="quick-access-icon"><MapPinned size={22}/></span><span><b>نقشه املاک</b><small>مشاهده موقعیت تقریبی فایل‌ها</small></span><ArrowLeft className="quick-access-arrow" size={16}/></a>
+          <a className="quick-access-card" href="#/map"><span className="quick-access-icon"><MapPinned size={22}/></span><span><b>نقشه املاک</b><small>مشاهده موقعیت تقریبی فایل‌ها</small></span><ArrowLeft className="quick-access-arrow" size={16}/></a>
+        </div>
+      </section>
+
+      <section className="home-start-guide" aria-labelledby="home-start-title">
+        <div className="home-start-heading"><span className="eyebrow">شروعی ساده و روشن</span><h2 id="home-start-title">چطور از ASGARI HOME استفاده کنید؟</h2><p>برای پیدا کردن ملک یا ثبت نیازتان، کافی است از یکی از مسیرهای زیر شروع کنید.</p></div>
+        <div className="home-start-grid">
+          <article className="home-start-card"><span className="home-start-number">۰۱</span><span className="home-start-icon"><Search size={21}/></span><h3>جست‌وجوی فایل مناسب</h3><p>فایل‌های خرید، فروش، رهن و اجاره را بر اساس نوع ملک، محله و بودجه بررسی کنید.</p><a href="#/listings">رفتن به فایل‌های ملکی <ArrowLeft size={15}/></a></article>
+          <article className="home-start-card"><span className="home-start-number">۰۲</span><span className="home-start-icon"><ClipboardList size={21}/></span><h3>ثبت درخواست ملک</h3><p>اگر فایل مناسب پیدا نکردید، مشخصات ملک موردنیازتان را برای پیگیری ثبت کنید.</p><button type="button" onClick={() => setShowRequest(true)}>ثبت درخواست <ArrowLeft size={15}/></button></article>
+          <article className="home-start-card"><span className="home-start-number">۰۳</span><span className="home-start-icon"><MapPinned size={21}/></span><h3>بررسی موقعیت روی نقشه</h3><p>برای آشنایی با محدوده فایل‌های ثبت‌شده، نقشه عمومی املاک را مشاهده کنید.</p><a href="#/map">مشاهده نقشه <ArrowLeft size={15}/></a></article>
         </div>
       </section>
 
@@ -399,14 +438,14 @@ function App() {
       </section>
 
       </>}
-      {page === "services" && <>
-      <CustomerTools />
-      {!loading && !error && <PublicListingsMap listings={filtered}/>}
-
-      </>}
+      {page === "services" && <CustomerTools />}
+      {page === "map" && !loading && !error && <PublicListingsMap listings={filtered}/>}
+      {page === "map" && loading && <div className="empty-state">در حال دریافت موقعیت فایل‌ها…</div>}
+      {page === "map" && error && <div className="empty-state">{error}<button type="button" className="button button-light" onClick={() => setReloadKey(value => value + 1)}>تلاش دوباره</button></div>}
       {page === "listings" && <>
       <section className="listings-section" id="listings"><div className="section-heading"><div><span className="eyebrow">فایل‌های املاک عسگری</span><h2>فرصت‌های ملکی منتخب</h2><p>فایل‌های منتشرشده را بررسی کن و برای اطلاعات بیشتر با ما در ارتباط باش.</p></div><span className="result-count">{loading ? '…' : `${money(filtered.length)} فایل`}</span></div>
-        {loading ? <div className="empty-state">در حال دریافت فایل‌های ملکی…</div> : error ? <div className="empty-state"><b>{error}</b><button type="button" className="button button-light" onClick={() => setReloadKey(value => value + 1)}>تلاش دوباره</button></div> : filtered.length ? <div className="listing-grid">{filtered.map(item => <ListingCard key={item.id} item={item} onOpen={setSelectedListing}/>)}</div> : <div className="empty-state"><Building2 size={32}/><b>فایلی مطابق جستجوی شما پیدا نشد</b><span>عبارت دیگری جستجو کنید یا درخواست ملک ثبت کنید.</span><button className="button button-primary" onClick={() => setShowRequest(true)}>ثبت درخواست ملک</button></div>}
+        <div className="listing-results-toolbar"><span><SlidersHorizontal size={16}/> مرتب‌سازی نمایش فایل‌ها</span><select aria-label="مرتب‌سازی فایل‌ها" value={sortOrder} onChange={e => setSortOrder(e.target.value)}><option value="newest">جدیدترین فایل‌ها</option><option value="price-asc">قیمت: از کم به زیاد</option><option value="price-desc">قیمت: از زیاد به کم</option><option value="area-desc">متراژ: از زیاد به کم</option><option value="area-asc">متراژ: از کم به زیاد</option></select></div>
+        {loading ? <div className="empty-state">در حال دریافت فایل‌های ملکی…</div> : error ? <div className="empty-state"><b>{error}</b><button type="button" className="button button-light" onClick={() => setReloadKey(value => value + 1)}>تلاش دوباره</button></div> : filtered.length ? <div className="listing-grid">{sortedFiltered.map(item => <ListingCard key={item.id} item={item} onOpen={setSelectedListing}/>)}</div> : <div className="empty-state"><Building2 size={32}/><b>فایلی مطابق جستجوی شما پیدا نشد</b><span>عبارت دیگری جستجو کنید یا درخواست ملک ثبت کنید.</span><button className="button button-primary" onClick={() => setShowRequest(true)}>ثبت درخواست ملک</button></div>}
       </section>
 
 
@@ -466,7 +505,14 @@ function App() {
     </main>
 
     <footer id="contact" className={page === "about" ? "" : "site-footer-compact"}><div className="footer-brand"><b>ASGARI HOME</b><span>املاک عسگری نهاوند</span></div><p>خرید، فروش، رهن و اجاره ملک با همراهی املاک عسگری</p><a href="https://t.me/amlak_asgari" target="_blank" rel="noreferrer">ارتباط از طریق تلگرام</a><small>© {new Date().getFullYear()} ASGARI HOME. تمامی حقوق محفوظ است.</small></footer>
-    {showRequest && <RequestForm onClose={() => setShowRequest(false)}/>}
+    <nav className="mobile-bottom-nav" aria-label="دسترسی سریع مشتریان">
+      <a href="#/home" className={page === 'home' ? 'active' : ''}><Home size={19}/><span>خانه</span></a>
+      <a href="#/listings" className={page === 'listings' ? 'active' : ''}><Building2 size={19}/><span>فایل‌ها</span></a>
+      <a href="#/map" className={page === 'map' ? 'active' : ''}><MapPinned size={19}/><span>نقشه</span></a>
+      <button type="button" className="mobile-nav-request" onClick={() => setShowRequest(true)}><span><ClipboardList size={20}/></span><small>درخواست</small></button>
+      <a href="#/services" className={page === 'services' ? 'active' : ''}><Calculator size={19}/><span>ابزارها</span></a>
+    </nav>
+    {showRequest && <RequestForm onClose={() => setShowRequest(false)}/> }
     {showAdminLogin && <AdminLogin supabase={supabase} onClose={() => setShowAdminLogin(false)} onLogin={user => { setAdminUser(user); setShowAdminLogin(false); setShowAdminDashboard(true); }}/>}
     {adminUser && showAdminDashboard && <AdminDashboard supabase={supabase} user={adminUser} onClose={() => setShowAdminDashboard(false)} onLogout={async () => { await supabase.auth.signOut({ scope: 'local' }); setAdminUser(null); setShowAdminDashboard(false); }}/>}
     {selectedListing && <ListingDetails item={selectedListing} onClose={() => setSelectedListing(null)}/>}
