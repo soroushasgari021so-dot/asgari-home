@@ -4179,7 +4179,7 @@ class _OwnerManagementPageState extends State<OwnerManagementPage> {
         FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('حذف')),
       ],
     ));
-    if (confirmed != true) return;
+    if (confirmed != true) { return; }
     try {
       await Supabase.instance.client.from('owners').delete().eq('id', owner['id']);
       await refreshOwners();
