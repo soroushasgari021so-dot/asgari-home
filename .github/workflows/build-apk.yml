@@ -1,5 +1,5 @@
 
-name: Build ASGARI HOME updated APK
+name: Build ASGARI HOME app parity APK
 # CI validation for the dedicated update branch and pull requests.
 # Performance branch validation: bounded uploads and concurrent map reads.
 
