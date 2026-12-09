@@ -14,8 +14,9 @@ def once(old, new, label):
 
 once("title: 'ASGARI HOME',", "title: 'asgarihome',", "app title")
 
-once(
-'''                final title = (item['title'] ?? '').toString();
+if "final matchesSearch = search.isEmpty" not in source:
+    once(
+    '''                final title = (item['title'] ?? '').toString();
                 final neighborhood =
                     (item['neighborhood'] ?? '').toString();
                 final category = (item['category'] ?? '').toString();
@@ -23,7 +24,7 @@ once(
                 final matchesSearch = searchText.isEmpty ||
                     title.contains(searchText) ||
                     neighborhood.contains(searchText);''',
-'''                final title = (item['title'] ?? '').toString();
+    '''                final title = (item['title'] ?? '').toString();
                 final neighborhood =
                     (item['neighborhood'] ?? '').toString();
                 final fileCode = normalizeDigits(
@@ -34,8 +35,8 @@ once(
                     title.contains(searchText) ||
                     neighborhood.contains(searchText) ||
                     fileCode.contains(searchText);''',
-"public search"
-)
+    "public search"
+    )
 once("searchText = value.trim();",
      "searchText = normalizeDigits(value.trim()).toUpperCase();",
      "normalized search input")
