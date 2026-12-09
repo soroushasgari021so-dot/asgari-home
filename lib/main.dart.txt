@@ -265,6 +265,7 @@ class _PublicListingsState extends State<PublicListings> {
   String selectedCategory = 'همه';
   String selectedPropertyType = 'همه';
   String sortOrder = 'newest';
+  num? filterNumber(TextEditingController controller) => parseNumber(controller.text.replaceAll('٬', '').replaceAll(',', '').replaceAll(' ', ''));
   final minAreaController = TextEditingController();
   final maxAreaController = TextEditingController();
   final minPriceController = TextEditingController();
@@ -350,15 +351,15 @@ class _PublicListingsState extends State<PublicListings> {
               ),
               const SizedBox(height: 8),
               Row(children: [
-                Expanded(child: TextField(controller: minAreaController, keyboardType: TextInputType.number, inputFormatters: [ThousandsSeparatorInputFormatter()], decoration: const InputDecoration(labelText: 'حداقل متراژ'))),
+                Expanded(child: TextField(controller: minAreaController, onChanged: (_) => setState(() {}), keyboardType: TextInputType.number, inputFormatters: [ThousandsSeparatorInputFormatter()], decoration: const InputDecoration(labelText: 'حداقل متراژ'))),
                 const SizedBox(width: 8),
-                Expanded(child: TextField(controller: maxAreaController, keyboardType: TextInputType.number, inputFormatters: [ThousandsSeparatorInputFormatter()], decoration: const InputDecoration(labelText: 'حداکثر متراژ'))),
+                Expanded(child: TextField(controller: maxAreaController, onChanged: (_) => setState(() {}), keyboardType: TextInputType.number, inputFormatters: [ThousandsSeparatorInputFormatter()], decoration: const InputDecoration(labelText: 'حداکثر متراژ'))),
               ]),
               const SizedBox(height: 8),
               Row(children: [
-                Expanded(child: TextField(controller: minPriceController, keyboardType: TextInputType.number, inputFormatters: [ThousandsSeparatorInputFormatter()], decoration: const InputDecoration(labelText: 'حداقل مبلغ (تومان)'))),
+                Expanded(child: TextField(controller: minPriceController, onChanged: (_) => setState(() {}), keyboardType: TextInputType.number, inputFormatters: [ThousandsSeparatorInputFormatter()], decoration: const InputDecoration(labelText: 'حداقل مبلغ (تومان)'))),
                 const SizedBox(width: 8),
-                Expanded(child: TextField(controller: maxPriceController, keyboardType: TextInputType.number, inputFormatters: [ThousandsSeparatorInputFormatter()], decoration: const InputDecoration(labelText: 'حداکثر مبلغ (تومان)'))),
+                Expanded(child: TextField(controller: maxPriceController, onChanged: (_) => setState(() {}), keyboardType: TextInputType.number, inputFormatters: [ThousandsSeparatorInputFormatter()], decoration: const InputDecoration(labelText: 'حداکثر مبلغ (تومان)'))),
               ]),
               const SizedBox(height: 8),
               DropdownButtonFormField<String>(
@@ -415,10 +416,10 @@ class _PublicListingsState extends State<PublicListings> {
 
               final allListings = snapshot.data ?? [];
 
-              final minArea = parseNumber(minAreaController.text);
-              final maxArea = parseNumber(maxAreaController.text);
-              final minPrice = parseNumber(minPriceController.text);
-              final maxPrice = parseNumber(maxPriceController.text);
+              final minArea = filterNumber(minAreaController);
+              final maxArea = filterNumber(maxAreaController);
+              final minPrice = filterNumber(minPriceController);
+              final maxPrice = filterNumber(maxPriceController);
               final filtered = allListings.where((item) {
                 final title = (item['title'] ?? '').toString();
                 final neighborhood = (item['neighborhood'] ?? '').toString();
