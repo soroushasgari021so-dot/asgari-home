@@ -2949,7 +2949,7 @@ class _CustomerManagementPageState extends State<CustomerManagementPage> {
       ),
     );
 
-    if (confirmed != true) return;
+    if (confirmed != true) { return; }
 
     try {
       await Supabase.instance.client
@@ -4036,7 +4036,7 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
     final overdue = customers.where((customer) {
       final raw = customer['follow_up_date']?.toString();
       final date = raw == null ? null : DateTime.tryParse(raw);
-      if (date == null) return false;
+      if (date == null) { return false; }
       final day = DateTime(date.year, date.month, date.day);
       final status = (customer['status'] ?? '').toString();
       return day.isBefore(today) && status != 'معامله انجام شد' && status != 'بایگانی';
@@ -4072,11 +4072,13 @@ class _AdminOverviewPageState extends State<AdminOverviewPage> {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator(color: gold));
         }
-        if (snapshot.hasError) return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Icon(Icons.cloud_off_outlined, size: 42, color: Colors.grey),
-          const Text('دریافت خلاصه دفتر ممکن نشد.'),
-          TextButton.icon(onPressed: refresh, icon: const Icon(Icons.refresh), label: const Text('تلاش دوباره')),
-        ]));
+        if (snapshot.hasError) {
+          return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.cloud_off_outlined, size: 42, color: Colors.grey),
+            const Text('دریافت خلاصه دفتر ممکن نشد.'),
+            TextButton.icon(onPressed: refresh, icon: const Icon(Icons.refresh), label: const Text('تلاش دوباره')),
+          ]));
+        }
         final values = snapshot.data ?? const <String, int>{};
         return RefreshIndicator(onRefresh: refresh, child: ListView(
           physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.all(16), children: [
@@ -4157,7 +4159,7 @@ class _OwnerManagementPageState extends State<OwnerManagementPage> {
               final client = Supabase.instance.client;
               if (owner == null) { await client.from('owners').insert(payload); }
               else { await client.from('owners').update(payload).eq('id', owner['id']); }
-              if (dialogContext.mounted) Navigator.pop(dialogContext, true);
+              if (dialogContext.mounted) { Navigator.pop(dialogContext, true); }
             } catch (e) {
               setDialogState(() { saving = false; errorText = 'ذخیره مالک انجام نشد؛ دسترسی مدیر را بررسی کنید.'; });
             }
@@ -4166,12 +4168,12 @@ class _OwnerManagementPageState extends State<OwnerManagementPage> {
       ),
     ));
     name.dispose(); phone.dispose(); notes.dispose();
-    if (saved == true && mounted) { await refreshOwners(); if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اطلاعات مالک ذخیره شد.'))); }
+    if (saved == true && mounted) { await refreshOwners(); if (mounted) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اطلاعات مالک ذخیره شد.'))); } }
   }
   Future<void> deleteOwner(Map<String, dynamic> owner) async {
     final confirmed = await showDialog<bool>(context: context, builder: (dialogContext) => AlertDialog(
       title: const Text('حذف مالک'),
-      content: Text('اطلاعات ${owner['full_name']} حذف شود؟ ارتباط فایل‌ها حفظ می‌شود.'),
+      content: Text('اطلاعات ${owner["full_name"]} حذف شود؟ ارتباط فایل‌ها حفظ می‌شود.'),
       actions: [
         TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('انصراف')),
         FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('حذف')),
@@ -4181,14 +4183,14 @@ class _OwnerManagementPageState extends State<OwnerManagementPage> {
     try {
       await Supabase.instance.client.from('owners').delete().eq('id', owner['id']);
       await refreshOwners();
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('مالک حذف شد.')));
+      if (mounted) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('مالک حذف شد.'))); }
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('حذف مالک انجام نشد؛ دسترسی مدیر را بررسی کنید.')));
+      if (mounted) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('حذف مالک انجام نشد؛ دسترسی مدیر را بررسی کنید.'))); }
     }
   }
   Future<void> callOwner(String phone) async {
     final normalized = normalizeDigits(phone.trim());
-    if (normalized.isEmpty) return;
+    if (normalized.isEmpty) { return; }
     await launchUrl(Uri(scheme: 'tel', path: normalized), mode: LaunchMode.externalApplication);
   }
   @override
@@ -4227,8 +4229,8 @@ class _OwnerManagementPageState extends State<OwnerManagementPage> {
                     const SizedBox(width: 10),
                     Expanded(child: Text((item['full_name'] ?? 'بدون نام').toString(), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16))),
                     PopupMenuButton<String>(onSelected: (value) {
-                      if (value == 'edit') editOwner(item);
-                      if (value == 'delete') deleteOwner(item);
+                      if (value == 'edit') { editOwner(item); }
+                      if (value == 'delete') { deleteOwner(item); }
                     }, itemBuilder: (_) => const [
                       PopupMenuItem(value: 'edit', child: Text('ویرایش')),
                       PopupMenuItem(value: 'delete', child: Text('حذف')),
@@ -4238,7 +4240,7 @@ class _OwnerManagementPageState extends State<OwnerManagementPage> {
                     Expanded(child: Text('شماره همراه: $ownerPhone')),
                     IconButton(tooltip: 'تماس با مالک', onPressed: () => callOwner(ownerPhone), icon: const Icon(Icons.phone, color: Colors.green)),
                   ]),
-                  if ((item['notes'] ?? '').toString().trim().isNotEmpty) Text('توضیحات: ${item['notes']}'),
+                  if ((item['notes'] ?? '').toString().trim().isNotEmpty) Text('توضیحات: ${item["notes"]}'),
                 ]),
               ));
             },
