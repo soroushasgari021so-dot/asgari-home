@@ -207,13 +207,21 @@ class _HomePageState extends State<HomePage> {
     switch (selectedIndex) {
       case 1: return Scaffold(appBar: AppBar(title: const Text('فایل‌های ملکی')), body: const PublicListings());
       case 2: return const PropertyMapPage();
-      case 3: return const PropertyRequestPage();
+      case 3: return PropertyRequestPage(onBackToTools: () { if (mounted) setState(() => selectedIndex = 4); });
       case 4: return const CustomerToolsPage();
       default: return const CustomerHomeContent();
     }
   }
   @override
-  Widget build(BuildContext context) => Directionality(
+  Widget build(BuildContext context) => WillPopScope(
+    onWillPop: () async {
+      if (selectedIndex != 0) {
+        setState(() => selectedIndex = selectedIndex == 3 ? 4 : 0);
+        return false;
+      }
+      return true;
+    },
+    child: Directionality(
     textDirection: TextDirection.rtl,
     child: Scaffold(
       body: selectedPage(),
@@ -230,6 +238,7 @@ class _HomePageState extends State<HomePage> {
           NavigationDestination(icon: Icon(Icons.grid_view_outlined), selectedIcon: Icon(Icons.grid_view), label: 'ابزارها'),
         ],
       ),
+    ),
     ),
   );
 }
@@ -4683,7 +4692,8 @@ class _RentConvertPageState extends State<RentConvertPage> {
 }
 
 class PropertyRequestPage extends StatefulWidget {
-  const PropertyRequestPage({super.key});
+  final VoidCallback onBackToTools;
+  const PropertyRequestPage({super.key, required this.onBackToTools});
   @override
   State<PropertyRequestPage> createState() => _PropertyRequestPageState();
 }
@@ -4908,7 +4918,7 @@ class _PropertyRequestPageState extends State<PropertyRequestPage> {
                             width: double.infinity,
                             child: FilledButton.icon(
                               style: FilledButton.styleFrom(backgroundColor: black, foregroundColor: gold),
-                              onPressed: () => Navigator.of(context).pop(),
+                              onPressed: widget.onBackToTools,
                               icon: const Icon(Icons.arrow_forward),
                               label: const Text('بازگشت به ابزارها'),
                             ),
