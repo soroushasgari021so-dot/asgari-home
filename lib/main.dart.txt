@@ -196,27 +196,50 @@ class SetupNotice extends StatelessWidget {
 
 // -------------------- HOME --------------------
 
-class HomePage extends StatelessWidget {
+class HomePage extends StatefulWidget {
   const HomePage({super.key});
-
   @override
-  Widget build(BuildContext context) {
-    return Directionality(
-      textDirection: TextDirection.rtl,
-      child: Scaffold(
-        body: const CustomerHomeContent(),
-        bottomNavigationBar: Container(
-          color: black,
-          padding: const EdgeInsets.all(14),
-          child: const Text(
-            'املاک عسگری نهاوند | خرید، فروش، رهن و اجاره',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: gold, fontSize: 12),
-          ),
-        ),
-      ),
-    );
+  State<HomePage> createState() => _HomePageState();
+}
+class _HomePageState extends State<HomePage> {
+  int selectedIndex = 0;
+  Widget selectedPage() {
+    switch (selectedIndex) {
+      case 1: return Scaffold(appBar: AppBar(title: const Text('فایل‌های ملکی')), body: const PublicListings());
+      case 2: return const PropertyMapPage();
+      case 3: return PropertyRequestPage(onBackToTools: () { if (mounted) setState(() => selectedIndex = 4); });
+      case 4: return const CustomerToolsPage();
+      default: return const CustomerHomeContent();
+    }
   }
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: selectedIndex == 0,
+    onPopInvokedWithResult: (didPop, result) {
+      if (!didPop && mounted) {
+        setState(() => selectedIndex = selectedIndex == 3 ? 4 : 0);
+      }
+    },
+    child: Directionality(
+    textDirection: TextDirection.rtl,
+    child: Scaffold(
+      body: selectedPage(),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: selectedIndex,
+        onDestinationSelected: (index) => setState(() => selectedIndex = index),
+        backgroundColor: Theme.of(context).colorScheme.surface,
+        indicatorColor: gold.withValues(alpha: 0.18),
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'خانه'),
+          NavigationDestination(icon: Icon(Icons.apartment_outlined), selectedIcon: Icon(Icons.apartment), label: 'فایل‌ها'),
+          NavigationDestination(icon: Icon(Icons.map_outlined), selectedIcon: Icon(Icons.map), label: 'نقشه'),
+          NavigationDestination(icon: Icon(Icons.assignment_outlined), selectedIcon: Icon(Icons.assignment), label: 'درخواست'),
+          NavigationDestination(icon: Icon(Icons.grid_view_outlined), selectedIcon: Icon(Icons.grid_view), label: 'ابزارها'),
+        ],
+      ),
+    ),
+    ),
+  );
 }
 
 // -------------------- PUBLIC LISTINGS --------------------
@@ -233,6 +256,19 @@ class _PublicListingsState extends State<PublicListings> {
 
   String searchText = '';
   String selectedCategory = 'همه';
+  String selectedPropertyType = 'همه';
+  String sortOrder = 'newest';
+  final minAreaController = TextEditingController();
+  final maxAreaController = TextEditingController();
+  final minPriceController = TextEditingController();
+  final maxPriceController = TextEditingController();
+  num? filterNumber(TextEditingController controller) => parseNumber(controller.text.replaceAll('٬', '').replaceAll(',', '').replaceAll(' ', ''));
+  @override
+  void dispose() {
+    minAreaController.dispose(); maxAreaController.dispose();
+    minPriceController.dispose(); maxPriceController.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -289,7 +325,41 @@ class _PublicListingsState extends State<PublicListings> {
             ],
           ),
         ),
-        const SizedBox(height: 8),
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: ExpansionTile(
+          tilePadding: EdgeInsets.zero,
+          title: const Text('فیلترهای پیشرفته و مرتب‌سازی', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+          leading: const Icon(Icons.tune, color: gold),
+          children: [
+            DropdownButtonFormField<String>(initialValue: selectedPropertyType, decoration: const InputDecoration(labelText: 'نوع ملک'),
+              items: const ['همه', 'آپارتمان', 'خانه', 'زمین', 'مغازه', 'مغازه تجاری', 'باغ', 'سایر'].map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
+              onChanged: (v) => setState(() => selectedPropertyType = v ?? 'همه')),
+            const SizedBox(height: 8),
+            Row(children: [
+              Expanded(child: TextField(controller: minAreaController, onChanged: (_) => setState(() {}), keyboardType: TextInputType.number, inputFormatters: [ThousandsSeparatorInputFormatter()], decoration: const InputDecoration(labelText: 'حداقل متراژ'))),
+              const SizedBox(width: 8),
+              Expanded(child: TextField(controller: maxAreaController, onChanged: (_) => setState(() {}), keyboardType: TextInputType.number, inputFormatters: [ThousandsSeparatorInputFormatter()], decoration: const InputDecoration(labelText: 'حداکثر متراژ'))),
+            ]),
+            const SizedBox(height: 8),
+            Row(children: [
+              Expanded(child: TextField(controller: minPriceController, onChanged: (_) => setState(() {}), keyboardType: TextInputType.number, inputFormatters: [ThousandsSeparatorInputFormatter()], decoration: const InputDecoration(labelText: 'حداقل مبلغ (تومان)'))),
+              const SizedBox(width: 8),
+              Expanded(child: TextField(controller: maxPriceController, onChanged: (_) => setState(() {}), keyboardType: TextInputType.number, inputFormatters: [ThousandsSeparatorInputFormatter()], decoration: const InputDecoration(labelText: 'حداکثر مبلغ (تومان)'))),
+            ]),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<String>(initialValue: sortOrder, decoration: const InputDecoration(labelText: 'مرتب‌سازی'),
+              items: const [
+                DropdownMenuItem(value: 'newest', child: Text('جدیدترین')),
+                DropdownMenuItem(value: 'price_asc', child: Text('ارزان‌ترین')),
+                DropdownMenuItem(value: 'price_desc', child: Text('گران‌ترین')),
+                DropdownMenuItem(value: 'area_asc', child: Text('کمترین متراژ')),
+                DropdownMenuItem(value: 'area_desc', child: Text('بیشترین متراژ')),
+              ], onChanged: (v) => setState(() => sortOrder = v ?? 'newest')),
+            Align(alignment: Alignment.centerLeft, child: TextButton.icon(
+              onPressed: () { minAreaController.clear(); maxAreaController.clear(); minPriceController.clear(); maxPriceController.clear(); setState(() { selectedPropertyType = 'همه'; sortOrder = 'newest'; }); },
+              icon: const Icon(Icons.restart_alt), label: const Text('پاک کردن فیلترها'))),
+          ],
+        )),
+        const SizedBox(height: 4),
         Expanded(
           child: FutureBuilder<List<Map<String, dynamic>>>(
             future: listingsFuture,
@@ -317,21 +387,50 @@ class _PublicListingsState extends State<PublicListings> {
 
               final allListings = snapshot.data ?? [];
 
+              final minArea = filterNumber(minAreaController);
+              final maxArea = filterNumber(maxAreaController);
+              final minPrice = filterNumber(minPriceController);
+              final maxPrice = filterNumber(maxPriceController);
               final filtered = allListings.where((item) {
                 final title = (item['title'] ?? '').toString();
-                final neighborhood =
-                    (item['neighborhood'] ?? '').toString();
-                final category = (item['category'] ?? '').toString();
-
-                final matchesSearch = searchText.isEmpty ||
-                    title.contains(searchText) ||
-                    neighborhood.contains(searchText);
-
-                final matchesCategory = selectedCategory == 'همه' ||
-                    category == selectedCategory;
-
-                return matchesSearch && matchesCategory;
+                final neighborhood = (item['neighborhood'] ?? '').toString();
+                final propertyType = (item['property_type'] ?? '').toString();
+                final category = (item['category'] ?? item['deal_type'] ?? '').toString();
+                final search = normalizeDigits(searchText).toLowerCase();
+                final matchesSearch = search.isEmpty || title.toLowerCase().contains(search) ||
+                    neighborhood.toLowerCase().contains(search) || propertyType.toLowerCase().contains(search) ||
+                    (item['file_code'] ?? '').toString().toLowerCase().contains(search);
+                final matchesCategory = selectedCategory == 'همه' || category == selectedCategory;
+                final matchesType = selectedPropertyType == 'همه' || propertyType == selectedPropertyType;
+                final area = parseNumber((item['area'] ?? item['area_m2'] ?? '').toString());
+                final rawPrice = category == 'فروش' ? (item['sale_price'] ?? item['price']) :
+                    (item['monthly_rent'] ?? item['deposit_amount'] ?? item['mortgage']);
+                final price = parseNumber((rawPrice ?? '').toString());
+                return matchesSearch && matchesCategory && matchesType &&
+                    (minArea == null || (area != null && area >= minArea)) &&
+                    (maxArea == null || (area != null && area <= maxArea)) &&
+                    (minPrice == null || (price != null && price >= minPrice)) &&
+                    (maxPrice == null || (price != null && price <= maxPrice));
               }).toList();
+              filtered.sort((a, b) {
+                if (sortOrder == 'newest') {
+                  final ad = DateTime.tryParse((a['created_at'] ?? '').toString()) ?? DateTime(2000);
+                  final bd = DateTime.tryParse((b['created_at'] ?? '').toString()) ?? DateTime(2000);
+                  return bd.compareTo(ad);
+                }
+                final ac = (a['category'] ?? a['deal_type'] ?? '').toString();
+                final bc = (b['category'] ?? b['deal_type'] ?? '').toString();
+                final ap = parseNumber(((ac == 'فروش' ? (a['sale_price'] ?? a['price']) : (a['monthly_rent'] ?? a['deposit_amount'] ?? a['mortgage'])) ?? '').toString());
+                final bp = parseNumber(((bc == 'فروش' ? (b['sale_price'] ?? b['price']) : (b['monthly_rent'] ?? b['deposit_amount'] ?? b['mortgage'])) ?? '').toString());
+                final aa = parseNumber((a['area'] ?? a['area_m2'] ?? '').toString());
+                final ba = parseNumber((b['area'] ?? b['area_m2'] ?? '').toString());
+                final av = sortOrder.startsWith('area') ? aa : ap;
+                final bv = sortOrder.startsWith('area') ? ba : bp;
+                if (av == null && bv == null) return 0;
+                if (av == null) return 1;
+                if (bv == null) return -1;
+                return sortOrder.endsWith('asc') ? av.compareTo(bv) : bv.compareTo(av);
+              });
 
               if (filtered.isEmpty) {
                 return const Center(
@@ -1101,7 +1200,9 @@ void initState() {
       ),
     );
 
-    if (confirmed != true) return;
+    if (confirmed != true) {
+      return;
+    }
 
     try {
       await Supabase.instance.client
@@ -1141,6 +1242,20 @@ void initState() {
     );
   }
 
+
+  Widget adminNavChip(String label, IconData icon, VoidCallback onPressed, {bool active = false}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: ActionChip(
+        avatar: Icon(icon, size: 17, color: active ? gold : null),
+        label: Text(label, style: TextStyle(fontSize: 12, fontWeight: active ? FontWeight.bold : FontWeight.w500, color: active ? gold : null)),
+        backgroundColor: active ? black : Theme.of(context).colorScheme.surface,
+        side: BorderSide(color: active ? gold : Theme.of(context).dividerColor),
+        onPressed: onPressed,
+      ),
+    );
+  }
+
   Future<void> logout() async {
     await Supabase.instance.client.auth.signOut();
 
@@ -1168,6 +1283,22 @@ void initState() {
             )),
             IconButton(tooltip: 'خروج', onPressed: logout, icon: const Icon(Icons.logout)),
           ],
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(50),
+            child: SizedBox(height: 50, child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              children: [
+                adminNavChip('خلاصه دفتر', Icons.dashboard_outlined, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminOverviewPage()))),
+                adminNavChip('درخواست‌ها', Icons.assignment_outlined, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PropertyRequestsAdminPage()))),
+                adminNavChip('فایل‌ها', Icons.apartment_outlined, () {}, active: true),
+                adminNavChip('نقشه دقیق', Icons.map_outlined, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PropertyMapPage(isAdmin: true)))),
+                adminNavChip('مالکین', Icons.badge_outlined, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const OwnerManagementPage()))),
+                adminNavChip('مشتریان', Icons.people_outline, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerManagementPage()))),
+                adminNavChip('یادآوری‌ها', Icons.notifications_active_outlined, () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerFollowUpPage()))),
+              ],
+            )),
+          ),
         ),
         endDrawer: Drawer(
           child: SafeArea(child: Column(children: [
@@ -1182,6 +1313,12 @@ void initState() {
                 Text('املاک عسگری نهاوند', style: TextStyle(color: Colors.white70)),
               ]),
             ),
+            ListTile(leading: const Icon(Icons.dashboard_outlined), title: const Text('خلاصه دفتر'), onTap: () {
+              Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminOverviewPage()));
+            }),
+            ListTile(leading: const Icon(Icons.badge_outlined), title: const Text('بانک مالکین'), onTap: () {
+              Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const OwnerManagementPage()));
+            }),
             ListTile(leading: const Icon(Icons.map_outlined), title: const Text('نقشه دقیق فایل‌ها'), onTap: () {
               Navigator.pop(context); Navigator.push(context, MaterialPageRoute(builder: (_) => const PropertyMapPage(isAdmin: true)));
             }),
@@ -1931,7 +2068,7 @@ class ThousandsSeparatorInputFormatter extends TextInputFormatter {
 }
 
 num? parseNumber(String value) {
-  final normalized = normalizeDigits(value.trim());
+  final normalized = normalizeDigits(value.trim()).replaceAll('٬', '').replaceAll(',', '').replaceAll(' ', '');
   if (normalized.isEmpty) return null;
   return num.tryParse(normalized);
 }
@@ -2820,7 +2957,7 @@ class _CustomerManagementPageState extends State<CustomerManagementPage> {
       ),
     );
 
-    if (confirmed != true) return;
+    if (confirmed != true) { return; }
 
     try {
       await Supabase.instance.client
@@ -3880,6 +4017,254 @@ class _CustomerFollowUpPageState extends State<CustomerFollowUpPage> {
 }
 
 
+// -------------------- ADMIN OVERVIEW --------------------
+class AdminOverviewPage extends StatefulWidget {
+  const AdminOverviewPage({super.key});
+  @override
+  State<AdminOverviewPage> createState() => _AdminOverviewPageState();
+}
+class _AdminOverviewPageState extends State<AdminOverviewPage> {
+  late Future<Map<String, int>> summaryFuture;
+  @override
+  void initState() { super.initState(); summaryFuture = loadSummary(); }
+  Future<Map<String, int>> loadSummary() async {
+    final client = Supabase.instance.client;
+    final results = await Future.wait([
+      client.from('property_requests').select('id,status'),
+      client.from('public_listings').select('id,is_published'),
+      client.from('owners').select('id'),
+      client.from('customers').select('id,follow_up_date,status'),
+    ]);
+    final requests = List<Map<String, dynamic>>.from(results[0]);
+    final listings = List<Map<String, dynamic>>.from(results[1]);
+    final owners = List<Map<String, dynamic>>.from(results[2]);
+    final customers = List<Map<String, dynamic>>.from(results[3]);
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final overdue = customers.where((customer) {
+      final raw = customer['follow_up_date']?.toString();
+      final date = raw == null ? null : DateTime.tryParse(raw);
+      if (date == null) { return false; }
+      final day = DateTime(date.year, date.month, date.day);
+      final status = (customer['status'] ?? '').toString();
+      return day.isBefore(today) && status != 'معامله انجام شد' && status != 'بایگانی';
+    }).length;
+    return {
+      'requests': requests.where((x) => x['status'] != 'انجام شد').length,
+      'listings': listings.where((x) => x['is_published'] == true).length,
+      'owners': owners.length,
+      'overdue': overdue,
+    };
+  }
+  Future<void> refresh() async { final next = loadSummary(); setState(() => summaryFuture = next); await next; }
+  void open(Widget page) => Navigator.push(context, MaterialPageRoute(builder: (_) => page));
+  Widget metricCard(String label, int value, IconData icon, Color color, VoidCallback onTap) {
+    final width = MediaQuery.of(context).size.width > 600 ? 250.0 : (MediaQuery.of(context).size.width - 44) / 2;
+    return SizedBox(width: width, child: Card(margin: EdgeInsets.zero, child: InkWell(
+      borderRadius: BorderRadius.circular(14), onTap: onTap,
+      child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [Icon(icon, color: color), const Spacer(), const Icon(Icons.arrow_back_ios_new, size: 14, color: Colors.grey)]),
+        const SizedBox(height: 14),
+        Text(value.toString(), style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 4),
+        Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+      ])),
+    )));
+  }
+  @override
+  Widget build(BuildContext context) => Directionality(
+    textDirection: TextDirection.rtl,
+    child: Scaffold(
+      appBar: AppBar(title: const Text('خلاصه دفتر'), actions: [IconButton(onPressed: refresh, icon: const Icon(Icons.refresh))]),
+      body: FutureBuilder<Map<String, int>>(future: summaryFuture, builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator(color: gold));
+        }
+        if (snapshot.hasError) {
+          return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.cloud_off_outlined, size: 42, color: Colors.grey),
+            const Text('دریافت خلاصه دفتر ممکن نشد.'),
+            TextButton.icon(onPressed: refresh, icon: const Icon(Icons.refresh), label: const Text('تلاش دوباره')),
+          ]));
+        }
+        final values = snapshot.data ?? const <String, int>{};
+        return RefreshIndicator(onRefresh: refresh, child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.all(16), children: [
+            Container(padding: const EdgeInsets.all(18), decoration: BoxDecoration(color: black, borderRadius: BorderRadius.circular(16)),
+              child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Icon(Icons.admin_panel_settings_outlined, color: gold, size: 30),
+                SizedBox(height: 10),
+                Text('مرکز مدیریت املاک عسگری', style: TextStyle(color: gold, fontSize: 18, fontWeight: FontWeight.bold)),
+                SizedBox(height: 5),
+                Text('دسترسی سریع به اطلاعات و ابزارهای دفتر', style: TextStyle(color: Colors.white70, fontSize: 12)),
+              ])),
+            const SizedBox(height: 16),
+            Wrap(spacing: 12, runSpacing: 12, children: [
+              metricCard('درخواست‌های در انتظار', values['requests'] ?? 0, Icons.assignment_outlined, Colors.orange, () => open(const PropertyRequestsAdminPage())),
+              metricCard('فایل‌های منتشرشده', values['listings'] ?? 0, Icons.apartment_outlined, Colors.green, () => Navigator.pop(context)),
+              metricCard('بانک مالکین', values['owners'] ?? 0, Icons.badge_outlined, Colors.blue, () => open(const OwnerManagementPage())),
+              metricCard('پیگیری‌های سررسیدشده', values['overdue'] ?? 0, Icons.notifications_active_outlined, Colors.red, () => open(const CustomerFollowUpPage())),
+            ]),
+            const SizedBox(height: 22),
+            const Text('دسترسی سریع', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 10),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              ActionChip(avatar: const Icon(Icons.assignment_outlined), label: const Text('درخواست‌ها'), onPressed: () => open(const PropertyRequestsAdminPage())),
+              ActionChip(avatar: const Icon(Icons.map_outlined), label: const Text('نقشه دقیق'), onPressed: () => open(const PropertyMapPage(isAdmin: true))),
+              ActionChip(avatar: const Icon(Icons.people_outline), label: const Text('مشتریان'), onPressed: () => open(const CustomerManagementPage())),
+              ActionChip(avatar: const Icon(Icons.notifications_active_outlined), label: const Text('یادآوری‌ها'), onPressed: () => open(const CustomerFollowUpPage())),
+            ]),
+          ],
+        ));
+      }),
+    ),
+  );
+}
+
+// -------------------- OWNER MANAGEMENT --------------------
+class OwnerManagementPage extends StatefulWidget {
+  const OwnerManagementPage({super.key});
+  @override
+  State<OwnerManagementPage> createState() => _OwnerManagementPageState();
+}
+class _OwnerManagementPageState extends State<OwnerManagementPage> {
+  late Future<List<Map<String, dynamic>>> ownersFuture;
+  String searchText = '';
+  @override
+  void initState() { super.initState(); ownersFuture = loadOwners(); }
+  Future<List<Map<String, dynamic>>> loadOwners() async {
+    final rows = await Supabase.instance.client.from('owners').select('id,full_name,phone,notes,created_at').order('created_at', ascending: false);
+    return List<Map<String, dynamic>>.from(rows);
+  }
+  Future<void> refreshOwners() async { final next = loadOwners(); setState(() => ownersFuture = next); await next; }
+  Future<void> editOwner([Map<String, dynamic>? owner]) async {
+    final name = TextEditingController(text: owner?['full_name']?.toString() ?? '');
+    final phone = TextEditingController(text: owner?['phone']?.toString() ?? '');
+    final notes = TextEditingController(text: owner?['notes']?.toString() ?? '');
+    var saving = false;
+    String? errorText;
+    final saved = await showDialog<bool>(context: context, barrierDismissible: false, builder: (dialogContext) => StatefulBuilder(
+      builder: (dialogContext, setDialogState) => AlertDialog(
+        title: Text(owner == null ? 'ثبت مالک جدید' : 'ویرایش اطلاعات مالک'),
+        content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: name, textDirection: TextDirection.rtl, decoration: const InputDecoration(labelText: 'نام و نام خانوادگی *')),
+          const SizedBox(height: 10),
+          TextField(controller: phone, keyboardType: TextInputType.phone, textDirection: TextDirection.ltr, decoration: const InputDecoration(labelText: 'شماره همراه *')),
+          const SizedBox(height: 10),
+          TextField(controller: notes, minLines: 2, maxLines: 4, decoration: const InputDecoration(labelText: 'توضیحات')),
+          if (errorText != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(errorText!, style: const TextStyle(color: Colors.red))),
+        ])),
+        actions: [
+          TextButton(onPressed: saving ? null : () => Navigator.pop(dialogContext, false), child: const Text('انصراف')),
+          FilledButton(onPressed: saving ? null : () async {
+            final fullName = name.text.trim();
+            final normalized = normalizeDigits(phone.text.trim()).replaceAll(RegExp(r'[\s()+-]'), '').replaceFirst(RegExp(r'^0098'), '0').replaceFirst(RegExp(r'^98'), '0');
+            if (fullName.isEmpty) { setDialogState(() => errorText = 'نام مالک الزامی است.'); return; }
+            if (normalized.length != 11 || !normalized.startsWith('09')) { setDialogState(() => errorText = 'شماره همراه باید معتبر و با 09 شروع شود.'); return; }
+            setDialogState(() { saving = true; errorText = null; });
+            try {
+              final payload = {'full_name': fullName, 'phone': normalized, 'notes': notes.text.trim().isEmpty ? null : notes.text.trim()};
+              final client = Supabase.instance.client;
+              if (owner == null) { await client.from('owners').insert(payload); }
+              else { await client.from('owners').update(payload).eq('id', owner['id']); }
+              if (dialogContext.mounted) { Navigator.pop(dialogContext, true); }
+            } catch (e) {
+              setDialogState(() { saving = false; errorText = 'ذخیره مالک انجام نشد؛ دسترسی مدیر را بررسی کنید.'; });
+            }
+          }, child: Text(saving ? 'در حال ذخیره...' : 'ذخیره مالک')),
+        ],
+      ),
+    ));
+    name.dispose(); phone.dispose(); notes.dispose();
+    if (saved == true && mounted) { await refreshOwners(); if (mounted) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اطلاعات مالک ذخیره شد.'))); } }
+  }
+  Future<void> deleteOwner(Map<String, dynamic> owner) async {
+    final confirmed = await showDialog<bool>(context: context, builder: (dialogContext) => AlertDialog(
+      title: const Text('حذف مالک'),
+      content: Text('اطلاعات ${owner["full_name"]} حذف شود؟ ارتباط فایل‌ها حفظ می‌شود.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('انصراف')),
+        FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('حذف')),
+      ],
+    ));
+    if (confirmed != true) { return; }
+    try {
+      await Supabase.instance.client.from('owners').delete().eq('id', owner['id']);
+      await refreshOwners();
+      if (mounted) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('مالک حذف شد.'))); }
+    } catch (e) {
+      if (mounted) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('حذف مالک انجام نشد؛ دسترسی مدیر را بررسی کنید.'))); }
+    }
+  }
+  Future<void> callOwner(String phone) async {
+    final normalized = normalizeDigits(phone.trim());
+    if (normalized.isEmpty) { return; }
+    await launchUrl(Uri(scheme: 'tel', path: normalized), mode: LaunchMode.externalApplication);
+  }
+  @override
+  Widget build(BuildContext context) => Directionality(
+    textDirection: TextDirection.rtl,
+    child: Scaffold(
+      appBar: AppBar(title: const Text('بانک مالکین'), actions: [IconButton(onPressed: refreshOwners, icon: const Icon(Icons.refresh))]),
+      floatingActionButton: FloatingActionButton.extended(backgroundColor: black, foregroundColor: gold, onPressed: () => editOwner(), icon: const Icon(Icons.person_add_alt_1), label: const Text('ثبت مالک')),
+      body: Column(children: [
+        Padding(padding: const EdgeInsets.all(12), child: TextField(
+          decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'جستجو در نام یا شماره مالک...'),
+          onChanged: (value) => setState(() => searchText = normalizeDigits(value.trim()).toLowerCase()),
+        )),
+        Expanded(child: FutureBuilder<List<Map<String, dynamic>>>(future: ownersFuture, builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator(color: gold));
+          }
+          if (snapshot.hasError) {
+            return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const Text('دریافت بانک مالکین ممکن نشد.'),
+              TextButton(onPressed: refreshOwners, child: const Text('تلاش دوباره')),
+            ]));
+          }
+          final all = snapshot.data ?? [];
+          final items = all.where((item) {
+            final fullName = (item['full_name'] ?? '').toString().toLowerCase();
+            final ownerPhone = normalizeDigits((item['phone'] ?? '').toString());
+            return searchText.isEmpty || fullName.contains(searchText) || ownerPhone.contains(searchText);
+          }).toList();
+          if (items.isEmpty) {
+            return Center(child: Text(all.isEmpty ? 'هنوز مالکی ثبت نشده است.' : 'موردی با این جستجو پیدا نشد.'));
+          }
+          return RefreshIndicator(onRefresh: refreshOwners, child: ListView.builder(
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 90), itemCount: items.length,
+            itemBuilder: (context, index) {
+              final item = items[index];
+              final ownerPhone = (item['phone'] ?? '').toString();
+              return Card(margin: const EdgeInsets.only(bottom: 10), child: Padding(padding: const EdgeInsets.all(12),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    const CircleAvatar(backgroundColor: black, child: Icon(Icons.person_outline, color: gold)),
+                    const SizedBox(width: 10),
+                    Expanded(child: Text((item['full_name'] ?? 'بدون نام').toString(), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16))),
+                    PopupMenuButton<String>(onSelected: (value) {
+                      if (value == 'edit') { editOwner(item); }
+                      if (value == 'delete') { deleteOwner(item); }
+                    }, itemBuilder: (_) => const [
+                      PopupMenuItem(value: 'edit', child: Text('ویرایش')),
+                      PopupMenuItem(value: 'delete', child: Text('حذف')),
+                    ]),
+                  ]),
+                  if (ownerPhone.isNotEmpty) Row(children: [
+                    Expanded(child: Text('شماره همراه: $ownerPhone')),
+                    IconButton(tooltip: 'تماس با مالک', onPressed: () => callOwner(ownerPhone), icon: const Icon(Icons.phone, color: Colors.green)),
+                  ]),
+                  if ((item['notes'] ?? '').toString().trim().isNotEmpty) Text('توضیحات: ${item["notes"]}'),
+                ]),
+              ));
+            },
+          ));
+        })),
+      ]),
+    ),
+  );
+}
+
 // -------------------- CUSTOMER TOOLS --------------------
 
 class CustomerHomeContent extends StatefulWidget {
@@ -4068,70 +4453,13 @@ if (response.statusCode != 200) {
     );
   }
 
-  void showTools() {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (sheetContext) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: SafeArea(
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 22),
-            decoration: BoxDecoration(
-              color: Theme.of(sheetContext).colorScheme.surface,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-              border: Border(top: BorderSide(color: gold, width: 2)),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 42,
-                  height: 5,
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade400,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                const Row(
-                  children: [
-                    Icon(Icons.grid_view_rounded, color: gold, size: 25),
-                    SizedBox(width: 9),
-                    Text('ابزارهای کاربردی مشتریان',
-                        style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                GridView.count(
-                  crossAxisCount: 3,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  mainAxisSpacing: 10,
-                  crossAxisSpacing: 10,
-                  childAspectRatio: .95,
-                  children: [
-                    _ToolTile(icon: Icons.calculate, title: 'تبدیل رهن و اجاره', onTap: () { Navigator.pop(sheetContext); openPage(const RentConvertPage()); }),
-                    _ToolTile(icon: Icons.assignment_ind, title: 'ثبت درخواست ملک', onTap: () { Navigator.pop(sheetContext); openPage(const PropertyRequestPage()); }),
-                    _ToolTile(icon: Icons.apartment, title: 'مشارکت در ساخت', onTap: () { Navigator.pop(sheetContext); openPage(const ConstructionCalculatorPage()); }),
-                    _ToolTile(icon: Icons.map_outlined, title: 'نقشه', onTap: () { Navigator.pop(sheetContext); openPage(const PropertyMapPage()); }),
-                    _ToolTile(icon: Icons.brightness_6_outlined, title: 'حالت روشن / تاریک', onTap: () { Navigator.pop(sheetContext); showThemeModeDialog(context); }),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      children: [
-        Column(
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        body: Column(
           children: [
             Container(
               width: double.infinity,
@@ -4171,35 +4499,81 @@ if (response.statusCode != 200) {
                 ],
               ),
             ),
-            const Expanded(child: PublicListings()),
-          ],
-        ),
-        Positioned(
-          right: 14,
-          bottom: 14,
-          child: Material(
-            color: black,
-            elevation: 8,
-            shape: const CircleBorder(side: BorderSide(color: gold, width: 2)),
-            child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: showTools,
-              child: const SizedBox(
-                width: 62,
-                height: 62,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.build_circle_outlined, color: gold, size: 25),
-                    SizedBox(height: 1),
-                    Text('ابزار', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)),
-                  ],
-                ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(18, 28, 18, 30),
+                children: [
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 34),
+                    decoration: BoxDecoration(
+                      color: black,
+                      borderRadius: BorderRadius.circular(22),
+                      border: Border.all(color: gold, width: 1.5),
+                      boxShadow: [
+                        BoxShadow(color: gold.withValues(alpha: 0.12), blurRadius: 22, offset: const Offset(0, 8)),
+                      ],
+                    ),
+                    child: const Column(
+                      children: [
+                        Icon(Icons.workspace_premium_outlined, color: gold, size: 42),
+                        SizedBox(height: 22),
+                        Text(
+                          'آرامش خاطر شما در معاملات ملکی تخصص و تعهد ماست.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: gold, fontSize: 20, height: 2, fontWeight: FontWeight.bold),
+                        ),
+                        SizedBox(height: 12),
+                        Text(
+                          'املاک عسگری نهاوند | همراه مطمئن شما در انتخاب ملک',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: Colors.white70, fontSize: 12, height: 1.9),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  Card(
+                    elevation: 0,
+                    color: Theme.of(context).colorScheme.surface,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(18),
+                      side: BorderSide(color: gold.withValues(alpha: 0.65)),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(18),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('راه‌های ارتباطی', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                          const SizedBox(height: 14),
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: const CircleAvatar(backgroundColor: black, child: Icon(Icons.send_rounded, color: gold)),
+                            title: const Text('کانال تلگرام'),
+                            subtitle: const Text('@amlak_asgari', textDirection: TextDirection.ltr),
+                            trailing: const Icon(Icons.open_in_new, color: gold),
+                            onTap: () => launchUrl(Uri.parse('https://t.me/amlak_asgari'), mode: LaunchMode.externalApplication),
+                          ),
+                          const Divider(height: 18),
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: const CircleAvatar(backgroundColor: black, child: Icon(Icons.phone, color: gold)),
+                            title: const Text('شماره تماس دفتر'),
+                            subtitle: const Text(officePhone, textDirection: TextDirection.ltr),
+                            trailing: const Icon(Icons.call, color: gold),
+                            onTap: () => launchUrl(Uri.parse('tel:$officePhone')),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
-          ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }
@@ -4232,6 +4606,48 @@ class _ToolTile extends StatelessWidget {
       ),
     ),
   );
+}
+
+class CustomerToolsPage extends StatelessWidget {
+  const CustomerToolsPage({super.key});
+  void showThemeDialog(BuildContext context) {
+    showDialog<void>(context: context, builder: (dialogContext) => AlertDialog(
+      title: const Text('حالت نمایش برنامه'),
+      content: SegmentedButton<ThemeMode>(
+        segments: const [
+          ButtonSegment(value: ThemeMode.system, label: Text('مطابق گوشی'), icon: Icon(Icons.phone_android)),
+          ButtonSegment(value: ThemeMode.light, label: Text('روشن'), icon: Icon(Icons.light_mode_outlined)),
+          ButtonSegment(value: ThemeMode.dark, label: Text('تاریک'), icon: Icon(Icons.dark_mode_outlined)),
+        ],
+        selected: {currentAppThemeMode},
+        onSelectionChanged: (selection) { Navigator.pop(dialogContext); appThemeModeChanged(selection.first); },
+      ),
+    ));
+  }
+  @override
+  Widget build(BuildContext context) {
+    final columns = MediaQuery.of(context).size.width > 600 ? 3 : 2;
+    return Directionality(textDirection: TextDirection.rtl, child: Scaffold(
+      appBar: AppBar(title: const Text('ابزارهای مشتریان')),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        Container(padding: const EdgeInsets.all(18), decoration: BoxDecoration(color: black, borderRadius: BorderRadius.circular(16)),
+          child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(Icons.grid_view_rounded, color: gold, size: 30),
+            SizedBox(height: 10),
+            Text('ابزارهای کاربردی ASGARI HOME', style: TextStyle(color: gold, fontSize: 18, fontWeight: FontWeight.bold)),
+            SizedBox(height: 5),
+            Text('ابزارهای محاسباتی و امکانات کاربردی مشتریان', style: TextStyle(color: Colors.white70, fontSize: 12)),
+          ])),
+        const SizedBox(height: 16),
+        GridView.count(crossAxisCount: columns, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 12, crossAxisSpacing: 12, childAspectRatio: 1.15, children: [
+            _ToolTile(icon: Icons.calculate_outlined, title: 'تبدیل رهن و اجاره', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RentConvertPage()))),
+            _ToolTile(icon: Icons.apartment_outlined, title: 'مشارکت در ساخت', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ConstructionCalculatorPage()))),
+            _ToolTile(icon: Icons.brightness_6_outlined, title: 'حالت روشن / تاریک', onTap: () => showThemeDialog(context)),
+          ]),
+      ]),
+    ));
+  }
 }
 
 class RentConvertPage extends StatefulWidget {
@@ -4275,7 +4691,8 @@ class _RentConvertPageState extends State<RentConvertPage> {
 }
 
 class PropertyRequestPage extends StatefulWidget {
-  const PropertyRequestPage({super.key});
+  final VoidCallback onBackToTools;
+  const PropertyRequestPage({super.key, required this.onBackToTools});
   @override
   State<PropertyRequestPage> createState() => _PropertyRequestPageState();
 }
@@ -4292,6 +4709,8 @@ class _PropertyRequestPageState extends State<PropertyRequestPage> {
   String category = 'خرید';
   LatLng? selectedLocation;
   bool sending = false;
+  bool submitted = false;
+  String? submitError;
 
   bool get isRental => category == 'رهن و اجاره';
   bool get isApartment => propertyType == 'آپارتمان';
@@ -4373,7 +4792,10 @@ class _PropertyRequestPageState extends State<PropertyRequestPage> {
       return;
     }
 
-    setState(() => sending = true);
+    setState(() {
+      sending = true;
+      submitError = null;
+    });
     try {
       await Supabase.instance.client.from('property_requests').insert({
         'customer_name': name.text.trim(),
@@ -4395,10 +4817,17 @@ class _PropertyRequestPageState extends State<PropertyRequestPage> {
         'status': 'جدید',
       });
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('درخواست شما با موفقیت ثبت و برای بررسی ارسال شد.')));
-      Navigator.pop(context);
+      setState(() {
+        submitted = true;
+        submitError = null;
+      });
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('ثبت درخواست انجام نشد: $e')));
+      debugPrint('PROPERTY REQUEST SUBMIT FAILED: $e');
+      if (mounted) {
+        setState(() {
+          submitError = 'تأیید ثبت درخواست دریافت نشد. لطفاً اتصال اینترنت را بررسی کنید. اگر از ثبت شدن درخواست مطمئن نیستید، پیش از ارسال دوباره با دفتر تماس بگیرید.';
+        });
+      }
     } finally {
       if (mounted) setState(() => sending = false);
     }
@@ -4431,12 +4860,93 @@ class _PropertyRequestPageState extends State<PropertyRequestPage> {
         decoration: InputDecoration(labelText: label),
       );
 
+  void startAnotherRequest() {
+    for (final c in [name, phone, budget, area, details, deposit, rent, floor]) {
+      c.clear();
+    }
+    setState(() {
+      submitted = false;
+      submitError = null;
+      applicantRole = null;
+      propertyType = 'آپارتمان';
+      parkingStatus = '';
+      elevatorStatus = '';
+      storageStatus = '';
+      category = 'خرید';
+      selectedLocation = null;
+    });
+  }
+
   @override
   Widget build(BuildContext context) => Directionality(
     textDirection: TextDirection.rtl,
     child: Scaffold(
       appBar: AppBar(title: const Text('ثبت درخواست ملک')),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
+      body: submitted
+          ? Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(24),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 420),
+                  child: Card(
+                    elevation: 2,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(20),
+                      side: const BorderSide(color: gold, width: 1.5),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.check_circle_rounded, color: Colors.green, size: 76),
+                          const SizedBox(height: 18),
+                          const Text(
+                            'درخواست شما با موفقیت ثبت شد',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                          ),
+                          const SizedBox(height: 12),
+                          const Text(
+                            'درخواست شما به املاک عسگری ارسال شده و برای بررسی در اختیار کارشناسان قرار گرفته است. همکاران ما برای پیگیری با شما تماس خواهند گرفت.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(height: 1.9),
+                          ),
+                          const SizedBox(height: 22),
+                          SizedBox(
+                            width: double.infinity,
+                            child: FilledButton.icon(
+                              style: FilledButton.styleFrom(backgroundColor: black, foregroundColor: gold),
+                              onPressed: widget.onBackToTools,
+                              icon: const Icon(Icons.arrow_forward),
+                              label: const Text('بازگشت به ابزارها'),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          TextButton(
+                            onPressed: startAnotherRequest,
+                            child: const Text('ثبت درخواست جدید'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            )
+          : ListView(padding: const EdgeInsets.all(16), children: [
+        if (submitError != null) ...[
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.orange.withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Colors.orange),
+            ),
+            child: Text(submitError!, style: const TextStyle(height: 1.7)),
+          ),
+          const SizedBox(height: 12),
+        ],
         const Text('مشخصات و شرایط ملک موردنظر را وارد کنید تا کارشناسان املاک عسگری با شما تماس بگیرند.', style: TextStyle(height: 1.7)),
         const SizedBox(height: 14),
         dropdown('ابتدا مشخص کنید', applicantRole, const ['مالک', 'مستاجر'], changeApplicantRole),
@@ -4493,8 +5003,23 @@ class _PropertyRequestPageState extends State<PropertyRequestPage> {
         SizedBox(height: 50, child: FilledButton(
           style: FilledButton.styleFrom(backgroundColor: black, foregroundColor: gold),
           onPressed: sending ? null : submit,
-          child: sending ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: gold)) : const Text('ارسال درخواست'),
+          child: sending
+              ? const Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: gold)),
+                    SizedBox(width: 10),
+                    Text('در حال ارسال درخواست...'),
+                  ],
+                )
+              : const Text('ارسال درخواست'),
         )),
+        const SizedBox(height: 12),
+        const Text(
+          'پس از ثبت موفق، پیام تأیید در همین صفحه نمایش داده می‌شود.',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 12, color: Colors.grey),
+        ),
       ]),
     ),
   );

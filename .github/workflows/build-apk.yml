@@ -1,7 +1,7 @@
 
-name: Build ASGARI HOME updated APK
+name: Build ASGARI HOME app parity APK
 # CI validation for the dedicated update branch and pull requests.
-# Performance branch validation: bounded uploads and concurrent map reads.
+# App parity branch: validate admin owner workspace and build the Android app.
 
 on:
   workflow_dispatch:
@@ -17,6 +17,7 @@ on:
       - feature/performance-optimization
       - feature/property-request-form-improvements
       - feature/professional-platform-v2
+      - feature/asgari-home-app-parity
 
 permissions:
   contents: read
