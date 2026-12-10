@@ -4700,6 +4700,8 @@ class _PropertyRequestPageState extends State<PropertyRequestPage> {
   String category = 'خرید';
   LatLng? selectedLocation;
   bool sending = false;
+  bool submitted = false;
+  String? submitError;
 
   bool get isRental => category == 'رهن و اجاره';
   bool get isApartment => propertyType == 'آپارتمان';
@@ -4781,7 +4783,10 @@ class _PropertyRequestPageState extends State<PropertyRequestPage> {
       return;
     }
 
-    setState(() => sending = true);
+    setState(() {
+      sending = true;
+      submitError = null;
+    });
     try {
       await Supabase.instance.client.from('property_requests').insert({
         'customer_name': name.text.trim(),
@@ -4803,10 +4808,17 @@ class _PropertyRequestPageState extends State<PropertyRequestPage> {
         'status': 'جدید',
       });
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('درخواست شما با موفقیت ثبت و برای بررسی ارسال شد.')));
-      Navigator.pop(context);
+      setState(() {
+        submitted = true;
+        submitError = null;
+      });
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('ثبت درخواست انجام نشد: $e')));
+      debugPrint('PROPERTY REQUEST SUBMIT FAILED: $e');
+      if (mounted) {
+        setState(() {
+          submitError = 'تأیید ثبت درخواست دریافت نشد. لطفاً اتصال اینترنت را بررسی کنید. اگر از ثبت شدن درخواست مطمئن نیستید، پیش از ارسال دوباره با دفتر تماس بگیرید.';
+        });
+      }
     } finally {
       if (mounted) setState(() => sending = false);
     }
@@ -4839,12 +4851,93 @@ class _PropertyRequestPageState extends State<PropertyRequestPage> {
         decoration: InputDecoration(labelText: label),
       );
 
+  void startAnotherRequest() {
+    for (final c in [name, phone, budget, area, details, deposit, rent, floor]) {
+      c.clear();
+    }
+    setState(() {
+      submitted = false;
+      submitError = null;
+      applicantRole = null;
+      propertyType = 'آپارتمان';
+      parkingStatus = '';
+      elevatorStatus = '';
+      storageStatus = '';
+      category = 'خرید';
+      selectedLocation = null;
+    });
+  }
+
   @override
   Widget build(BuildContext context) => Directionality(
     textDirection: TextDirection.rtl,
     child: Scaffold(
       appBar: AppBar(title: const Text('ثبت درخواست ملک')),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
+      body: submitted
+          ? Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(24),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 420),
+                  child: Card(
+                    elevation: 2,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(20),
+                      side: const BorderSide(color: gold, width: 1.5),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.check_circle_rounded, color: Colors.green, size: 76),
+                          const SizedBox(height: 18),
+                          const Text(
+                            'درخواست شما با موفقیت ثبت شد',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                          ),
+                          const SizedBox(height: 12),
+                          const Text(
+                            'درخواست شما به املاک عسگری ارسال شده و برای بررسی در اختیار کارشناسان قرار گرفته است. همکاران ما برای پیگیری با شما تماس خواهند گرفت.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(height: 1.9),
+                          ),
+                          const SizedBox(height: 22),
+                          SizedBox(
+                            width: double.infinity,
+                            child: FilledButton.icon(
+                              style: FilledButton.styleFrom(backgroundColor: black, foregroundColor: gold),
+                              onPressed: () => Navigator.of(context).pop(),
+                              icon: const Icon(Icons.arrow_forward),
+                              label: const Text('بازگشت به ابزارها'),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          TextButton(
+                            onPressed: startAnotherRequest,
+                            child: const Text('ثبت درخواست جدید'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            )
+          : ListView(padding: const EdgeInsets.all(16), children: [
+        if (submitError != null) ...[
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.orange.withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Colors.orange),
+            ),
+            child: Text(submitError!, style: const TextStyle(height: 1.7)),
+          ),
+          const SizedBox(height: 12),
+        ],
         const Text('مشخصات و شرایط ملک موردنظر را وارد کنید تا کارشناسان املاک عسگری با شما تماس بگیرند.', style: TextStyle(height: 1.7)),
         const SizedBox(height: 14),
         dropdown('ابتدا مشخص کنید', applicantRole, const ['مالک', 'مستاجر'], changeApplicantRole),
@@ -4901,8 +4994,23 @@ class _PropertyRequestPageState extends State<PropertyRequestPage> {
         SizedBox(height: 50, child: FilledButton(
           style: FilledButton.styleFrom(backgroundColor: black, foregroundColor: gold),
           onPressed: sending ? null : submit,
-          child: sending ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: gold)) : const Text('ارسال درخواست'),
+          child: sending
+              ? const Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: gold)),
+                    SizedBox(width: 10),
+                    Text('در حال ارسال درخواست...'),
+                  ],
+                )
+              : const Text('ارسال درخواست'),
         )),
+        const SizedBox(height: 12),
+        const Text(
+          'پس از ثبت موفق، پیام تأیید در همین صفحه نمایش داده می‌شود.',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 12, color: Colors.grey),
+        ),
       ]),
     ),
   );
