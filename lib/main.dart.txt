@@ -4445,70 +4445,13 @@ if (response.statusCode != 200) {
     );
   }
 
-  void showTools() {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (sheetContext) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: SafeArea(
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 22),
-            decoration: BoxDecoration(
-              color: Theme.of(sheetContext).colorScheme.surface,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-              border: Border(top: BorderSide(color: gold, width: 2)),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 42,
-                  height: 5,
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade400,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                const Row(
-                  children: [
-                    Icon(Icons.grid_view_rounded, color: gold, size: 25),
-                    SizedBox(width: 9),
-                    Text('ابزارهای کاربردی مشتریان',
-                        style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                GridView.count(
-                  crossAxisCount: 3,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  mainAxisSpacing: 10,
-                  crossAxisSpacing: 10,
-                  childAspectRatio: .95,
-                  children: [
-                    _ToolTile(icon: Icons.calculate, title: 'تبدیل رهن و اجاره', onTap: () { Navigator.pop(sheetContext); openPage(const RentConvertPage()); }),
-                    _ToolTile(icon: Icons.assignment_ind, title: 'ثبت درخواست ملک', onTap: () { Navigator.pop(sheetContext); openPage(const PropertyRequestPage()); }),
-                    _ToolTile(icon: Icons.apartment, title: 'مشارکت در ساخت', onTap: () { Navigator.pop(sheetContext); openPage(const ConstructionCalculatorPage()); }),
-                    _ToolTile(icon: Icons.map_outlined, title: 'نقشه', onTap: () { Navigator.pop(sheetContext); openPage(const PropertyMapPage()); }),
-                    _ToolTile(icon: Icons.brightness_6_outlined, title: 'حالت روشن / تاریک', onTap: () { Navigator.pop(sheetContext); showThemeModeDialog(context); }),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      children: [
-        Column(
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        body: Column(
           children: [
             Container(
               width: double.infinity,
@@ -4548,35 +4491,81 @@ if (response.statusCode != 200) {
                 ],
               ),
             ),
-            const Expanded(child: PublicListings()),
-          ],
-        ),
-        Positioned(
-          right: 14,
-          bottom: 14,
-          child: Material(
-            color: black,
-            elevation: 8,
-            shape: const CircleBorder(side: BorderSide(color: gold, width: 2)),
-            child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: showTools,
-              child: const SizedBox(
-                width: 62,
-                height: 62,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.build_circle_outlined, color: gold, size: 25),
-                    SizedBox(height: 1),
-                    Text('ابزار', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)),
-                  ],
-                ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(18, 28, 18, 30),
+                children: [
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 34),
+                    decoration: BoxDecoration(
+                      color: black,
+                      borderRadius: BorderRadius.circular(22),
+                      border: Border.all(color: gold, width: 1.5),
+                      boxShadow: [
+                        BoxShadow(color: gold.withValues(alpha: 0.12), blurRadius: 22, offset: const Offset(0, 8)),
+                      ],
+                    ),
+                    child: const Column(
+                      children: [
+                        Icon(Icons.workspace_premium_outlined, color: gold, size: 42),
+                        SizedBox(height: 22),
+                        Text(
+                          'آرامش خاطر شما در معاملات ملکی تخصص و تعهد ماست.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: gold, fontSize: 20, height: 2, fontWeight: FontWeight.bold),
+                        ),
+                        SizedBox(height: 12),
+                        Text(
+                          'املاک عسگری نهاوند | همراه مطمئن شما در انتخاب ملک',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: Colors.white70, fontSize: 12, height: 1.9),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  Card(
+                    elevation: 0,
+                    color: Theme.of(context).colorScheme.surface,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(18),
+                      side: BorderSide(color: gold.withValues(alpha: 0.65)),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(18),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('راه‌های ارتباطی', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                          const SizedBox(height: 14),
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: const CircleAvatar(backgroundColor: black, child: Icon(Icons.send_rounded, color: gold)),
+                            title: const Text('کانال تلگرام'),
+                            subtitle: const Text('@amlak_asgari', textDirection: TextDirection.ltr),
+                            trailing: const Icon(Icons.open_in_new, color: gold),
+                            onTap: () => launchUrl(Uri.parse('https://t.me/amlak_asgari'), mode: LaunchMode.externalApplication),
+                          ),
+                          const Divider(height: 18),
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: const CircleAvatar(backgroundColor: black, child: Icon(Icons.phone, color: gold)),
+                            title: const Text('شماره تماس دفتر'),
+                            subtitle: const Text(officePhone, textDirection: TextDirection.ltr),
+                            trailing: const Icon(Icons.call, color: gold),
+                            onTap: () => launchUrl(Uri.parse('tel:$officePhone')),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
-          ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }
@@ -4646,8 +4635,6 @@ class CustomerToolsPage extends StatelessWidget {
           mainAxisSpacing: 12, crossAxisSpacing: 12, childAspectRatio: 1.15, children: [
             _ToolTile(icon: Icons.calculate_outlined, title: 'تبدیل رهن و اجاره', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RentConvertPage()))),
             _ToolTile(icon: Icons.apartment_outlined, title: 'مشارکت در ساخت', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ConstructionCalculatorPage()))),
-            _ToolTile(icon: Icons.map_outlined, title: 'نقشه املاک', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PropertyMapPage()))),
-            _ToolTile(icon: Icons.assignment_outlined, title: 'ثبت درخواست ملک', onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PropertyRequestPage()))),
             _ToolTile(icon: Icons.brightness_6_outlined, title: 'حالت روشن / تاریک', onTap: () => showThemeDialog(context)),
           ]),
       ]),
