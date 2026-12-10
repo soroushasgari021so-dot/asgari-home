@@ -4628,7 +4628,7 @@ class CustomerToolsPage extends StatelessWidget {
             SizedBox(height: 10),
             Text('ابزارهای کاربردی ASGARI HOME', style: TextStyle(color: gold, fontSize: 18, fontWeight: FontWeight.bold)),
             SizedBox(height: 5),
-            Text('محاسبه، بررسی موقعیت و ثبت درخواست ملک', style: TextStyle(color: Colors.white70, fontSize: 12)),
+            Text('ابزارهای محاسباتی و امکانات کاربردی مشتریان', style: TextStyle(color: Colors.white70, fontSize: 12)),
           ])),
         const SizedBox(height: 16),
         GridView.count(crossAxisCount: columns, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
