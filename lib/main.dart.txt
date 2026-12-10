@@ -213,13 +213,12 @@ class _HomePageState extends State<HomePage> {
     }
   }
   @override
-  Widget build(BuildContext context) => WillPopScope(
-    onWillPop: () async {
-      if (selectedIndex != 0) {
+  Widget build(BuildContext context) => PopScope(
+    canPop: selectedIndex == 0,
+    onPopInvokedWithResult: (didPop, result) {
+      if (!didPop && mounted) {
         setState(() => selectedIndex = selectedIndex == 3 ? 4 : 0);
-        return false;
       }
-      return true;
     },
     child: Directionality(
     textDirection: TextDirection.rtl,
